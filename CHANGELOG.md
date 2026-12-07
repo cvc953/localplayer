@@ -7,6 +7,10 @@ y este proyecto adhiere a [Semantic Versioning](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
+### Corregido
+
+- 🐛 La app ya no se cierra al presionar un botón multimedia (Bluetooth o auriculares) con la app cerrada: se eliminó un receptor de broadcasts que el sistema solo alcanzaba a usar en ese caso y que no tenía ningún service asociado
+
 ## [1.1.6] - 2026-11-18
 
 ### Corregido

@@ -41,12 +41,6 @@
 
         <service android:name=".Services.MusicService" android:foregroundServiceType="mediaPlayback" android:exported="false" />
 
-        <receiver android:name="androidx.media.session.MediaButtonReceiver" android:exported="true">
-            <intent-filter>
-                <action android:name="android.intent.action.MEDIA_BUTTON" />
-            </intent-filter>
-        </receiver>
-
         <receiver android:name=".widget.PlayerWidgetReceiver" android:exported="true" android:label="@string/widget_label">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />

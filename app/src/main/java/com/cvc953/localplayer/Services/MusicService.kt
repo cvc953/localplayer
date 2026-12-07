@@ -20,7 +20,6 @@ import androidx.core.app.NotificationCompat
 import androidx.core.graphics.scale
 import com.cvc953.localplayer.MainActivity
 import com.cvc953.localplayer.R
-import androidx.media.session.MediaButtonReceiver
 import com.cvc953.localplayer.controller.PlayerController
 import com.cvc953.localplayer.preferences.AppPrefs
 import com.cvc953.localplayer.widget.PlayerWidget
@@ -169,11 +168,6 @@ class MusicService : Service() {
         flags: Int,
         startId: Int,
     ): Int {
-
-        if (intent != null && MediaButtonReceiver.handleIntent(mediaSession, intent) != null) {
-            return START_STICKY
-        }
-
         when (intent?.action) {
             ACTION_PLAY_PAUSE -> {
                 playerController.togglePlayPause()

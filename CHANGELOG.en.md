@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- 🐛 The app no longer crashes when a media button (Bluetooth or headset) is pressed while the app is closed: a broadcast receiver that only the system used in that case and that had no associated service was removed
+
 ## [1.1.6] - 2026-11-18
 
 ### Fixed
