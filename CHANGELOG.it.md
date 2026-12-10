@@ -10,6 +10,8 @@ e questo progetto aderisce al [Semantic Versioning](https://semver.org/).
 ### Corretto
 
 - 🐛 L'app non si chiude più quando viene premuto un tasto multimediale (Bluetooth o cuffie) con l'app chiusa: è stato rimosso un broadcast receiver che il sistema usava solo in quel caso e che non aveva alcun service associato
+- 🐛 L'app non si chiude più su Android 12 o precedente all'apertura di un album, artista, genere o playlist: la decodifica dei parametri di navigazione usava un'API Java disponibile solo da Android 13
+- 🐛 Il widget non si chiude più su Android 7.0 e 7.1 durante l'aggiornamento o il tocco di un controllo: l'intent del servizio viene ora creato con l'API disponibile su quella versione
 
 ## [1.1.6] - 2026-11-18
 

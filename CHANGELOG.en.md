@@ -10,6 +10,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 ### Fixed
 
 - 🐛 The app no longer crashes when a media button (Bluetooth or headset) is pressed while the app is closed: a broadcast receiver that only the system used in that case and that had no associated service was removed
+- 🐛 The app no longer crashes on Android 12 or lower when opening an album, artist, genre, or playlist: decoding the navigation parameters used a Java API only available from Android 13
+- 🐛 The widget no longer crashes on Android 7.0 and 7.1 when refreshing or tapping a control: the service intent is now created with the API available on that version
 
 ## [1.1.6] - 2026-11-18
 
