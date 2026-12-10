@@ -98,12 +98,12 @@ class PlayerWidget {
 
         private fun serviceIntent(context: Context, action: String): PendingIntent {
             val intent = Intent(context, MusicService::class.java).apply { this.action = action }
-            return PendingIntent.getForegroundService(
-                context,
-                action.hashCode(),
-                intent,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-            )
+            val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                PendingIntent.getForegroundService(context, action.hashCode(), intent, flags)
+            } else {
+                PendingIntent.getService(context, action.hashCode(), intent, flags)
+            }
         }
 
         private fun loadAlbumArt(context: Context, songUri: String): Bitmap? = runCatching {
