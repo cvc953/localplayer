@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 ### Fixed
 
 - 🐛 The app no longer crashes when a media button (Bluetooth or headset) is pressed while the app is closed: a broadcast receiver that only the system used in that case and that had no associated service was removed
+- 🐛 Short songs appear in the library again: the 30-second minimum duration filter was removed from the scan, which had applied it again even though it had been deleted before
 
 ## [1.1.6] - 2026-11-18
 

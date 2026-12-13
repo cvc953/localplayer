@@ -10,6 +10,7 @@ y este proyecto adhiere a [Semantic Versioning](https://semver.org/lang/es/).
 ### Corregido
 
 - 🐛 La app ya no se cierra al presionar un botón multimedia (Bluetooth o auriculares) con la app cerrada: se eliminó un receptor de broadcasts que el sistema solo alcanzaba a usar en ese caso y que no tenía ningún service asociado
+- 🐛 Las canciones cortas vuelven a aparecer en la biblioteca: se eliminó el filtro de duración mínima de 30 segundos que el escaneo volvió a aplicar, aunque ya se había quitado antes
 
 ## [1.1.6] - 2026-11-18
 

@@ -157,7 +157,7 @@ class SongRepository internal constructor(
                     val scanned =
                         dataSource
                             .querySongs()
-                            .filter { isPlayableMusic(it.filePath, it.duration) }
+                            .filter { isPlayableMusic(it.filePath) }
 
                     val previous = _songs.value
                     // Un escaneo que no pudo leer la fuente no es una biblioteca vacía: se

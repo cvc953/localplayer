@@ -3,8 +3,6 @@ package com.cvc953.localplayer.model
 import org.json.JSONArray
 import org.json.JSONObject
 
-const val MIN_SONG_DURATION_MS = 30_000L
-
 interface LibraryPreferences {
     fun isFirstScanDone(): Boolean
 
@@ -99,10 +97,7 @@ fun isExcludedPath(filePath: String?): Boolean {
     return EXCLUDED_PATH_FRAGMENTS.any { filePath.contains(it, ignoreCase = true) }
 }
 
-fun isPlayableMusic(
-    filePath: String?,
-    durationMs: Long,
-): Boolean = !isExcludedPath(filePath) && durationMs >= MIN_SONG_DURATION_MS
+fun isPlayableMusic(filePath: String?): Boolean = !isExcludedPath(filePath)
 
 data class LibrarySignature(
     val songCount: Int,
