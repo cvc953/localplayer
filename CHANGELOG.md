@@ -10,6 +10,7 @@ y este proyecto adhiere a [Semantic Versioning](https://semver.org/lang/es/).
 ### Corregido
 
 - 🐛 La app ya no se cierra al presionar un botón multimedia (Bluetooth o auriculares) con la app cerrada: se eliminó un receptor de broadcasts que el sistema solo alcanzaba a usar en ese caso y que no tenía ningún service asociado
+- 🐛 Las canciones cortas vuelven a aparecer en la biblioteca: se eliminó el filtro de duración mínima de 30 segundos que el escaneo volvió a aplicar, aunque ya se había quitado antes
 - 🐛 La app ya no se cierra en Android 12 o anterior al abrir un álbum, artista, género o playlist: el decodificado de los parámetros de navegación usaba una API de Java disponible recién en Android 13
 - 🐛 El widget ya no se cierra en Android 7.0 y 7.1 al actualizarse o al tocar un control: el intent del servicio se crea ahora con la API disponible en esa versión
 
