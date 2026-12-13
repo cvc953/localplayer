@@ -165,6 +165,6 @@ object RouteParams {
         if (value == null || value.isEmpty()) {
             ""
         } else {
-            URLDecoder.decode(value.replace("+", " "), StandardCharsets.UTF_8)
+            URLDecoder.decode(value.replace("+", " "), StandardCharsets.UTF_8.name())
         }
 }
