@@ -20,6 +20,8 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.LongState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -43,7 +45,7 @@ import kotlin.math.abs
 @Composable
 fun TtmlLyricsView(
     lines: List<TtmlLine>,
-    currentPosition: Long,
+    positionState: LongState,
     modifier: Modifier = Modifier.Companion,
     dominantColor: Color = Color.Companion.Black,
     useDynamicBackground: Boolean = true,
@@ -71,10 +73,13 @@ fun TtmlLyricsView(
     // Ancho maximo de las letras cuando hay multiples artistas
     val maxWidthFraction = if (hasMultipleVoices) 0.7f else 1f
 
-    val currentIndex =
-        remember(currentPosition) {
-            lines.indexOfLast { it.timeMs <= currentPosition }.coerceAtLeast(0)
+    // Se recalcula cuando cambia la posición, pero la vista solo se recompone
+    // cuando cambia la línea activa: el avance por sílaba se dibuja aparte.
+    val currentIndex by remember(lines) {
+        derivedStateOf {
+            lines.indexOfLast { it.timeMs <= positionState.longValue }.coerceAtLeast(0)
         }
+    }
 
     LaunchedEffect(currentIndex) {
         if (currentIndex < 0) return@LaunchedEffect
@@ -115,6 +120,15 @@ fun TtmlLyricsView(
 
     val gapThreshold = 7000L
 
+    // Derivado fuera del LazyColumn: leer la posición cruda dentro del DSL
+    // volvería a recomponer toda la vista en cada frame.
+    val firstLineStart = lines.firstOrNull()?.timeMs ?: 0L
+    val isIntroGapActive by remember(firstLineStart) {
+        derivedStateOf {
+            firstLineStart > gapThreshold && positionState.longValue in 0 until firstLineStart
+        }
+    }
+
     Box(
         modifier =
             modifier
@@ -140,27 +154,21 @@ fun TtmlLyricsView(
             verticalArrangement = Arrangement.spacedBy(12.dp),
             modifier = Modifier.Companion.fillMaxSize(),
         ) {
-            if (lines.isNotEmpty()) {
-                val firstLineStart = lines.first().timeMs
-                if (firstLineStart > gapThreshold) {
-                    val isIntroGapActive = currentPosition in 0 until firstLineStart
-                    if (isIntroGapActive) {
-                        item {
-                            Box(
-                                modifier =
-                                    Modifier.Companion
-                                        .fillMaxSize()
-                                        .padding(vertical = 20.dp),
-                                contentAlignment = Alignment.Companion.Center,
-                            ) {
-                                LoadingDotsAnimation(
-                                    isVisible = true,
-                                    durationMs = firstLineStart,
-                                    elapsedMs = currentPosition,
-                                    brightColor = activeLyricColor,
-                                )
-                            }
-                        }
+            if (isIntroGapActive) {
+                item {
+                    Box(
+                        modifier =
+                            Modifier.Companion
+                                .fillMaxSize()
+                                .padding(vertical = 20.dp),
+                        contentAlignment = Alignment.Companion.Center,
+                    ) {
+                        LoadingDotsAnimation(
+                            isVisible = true,
+                            durationMs = firstLineStart,
+                            elapsedMs = positionState.longValue,
+                            brightColor = activeLyricColor,
+                        )
                     }
                 }
             }
@@ -169,10 +177,13 @@ fun TtmlLyricsView(
                 val distance = abs(index - currentIndex)
                 val itemAlpha by animateFloatAsState(
                     targetValue =
-                        when (distance) {
-                            0 -> 1f
-                            1 -> 0.75f
-                            2 -> 0.5f
+                        when {
+                            distance == 0 -> 1f
+                            // Una línea ya cantada conserva su relleno, así que se
+                            // manda más al fondo: sigue habiendo una sola protagonista.
+                            index < currentIndex -> 0.35f
+                            distance == 1 -> 0.75f
+                            distance == 2 -> 0.5f
                             else -> 0.28f
                         },
                     animationSpec = tween(800, easing = FastOutSlowInEasing),
@@ -189,7 +200,7 @@ fun TtmlLyricsView(
                     if (line.syllabus.isNotEmpty()) {
                         WordByWordLine(
                             syllables = line.syllabus,
-                            currentPosition = currentPosition,
+                            positionState = positionState,
                             isActive = index == currentIndex,
                             baseColor = inactiveLyricColor,
                             activeColor = activeLyricColor,
@@ -215,8 +226,11 @@ fun TtmlLyricsView(
                     val nextLineStart = lines[index + 1].timeMs
                     val gapDuration = nextLineStart - currentLineEnd
                     if (gapDuration > gapThreshold) {
-                        val isGapActive =
-                            currentPosition in currentLineEnd..<nextLineStart
+                        val isGapActive by remember(currentLineEnd, nextLineStart) {
+                            derivedStateOf {
+                                positionState.longValue in currentLineEnd..<nextLineStart
+                            }
+                        }
                         if (isGapActive) {
                             Box(
                                 modifier =
@@ -228,7 +242,7 @@ fun TtmlLyricsView(
                                 LoadingDotsAnimation(
                                     isVisible = true,
                                     durationMs = gapDuration,
-                                    elapsedMs = currentPosition - currentLineEnd,
+                                    elapsedMs = positionState.longValue - currentLineEnd,
                                     brightColor = activeLyricColor,
                                 )
                             }

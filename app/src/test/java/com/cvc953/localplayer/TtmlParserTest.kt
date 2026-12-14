@@ -81,11 +81,12 @@ class TtmlParserTest {
 
         assertEquals(2, result.lines.size)
 
-        // HH:MM:SS.mmm format (1:30:45.500 = 5445500 ms)
-        assertEquals(5445500L, result.lines[0].timeMs)
-
-        // MM:SS.mmm format (5:30.250 = 330250 ms)
-        assertEquals(330250L, result.lines[1].timeMs)
+        // Las líneas se devuelven ordenadas cronológicamente, así que 5:30.250
+        // (MM:SS.mmm, 330250 ms) queda antes que 1:30:45.500 (HH:MM:SS.mmm, 5445500 ms).
+        assertEquals(
+            listOf(330250L, 5445500L),
+            result.lines.map { it.timeMs },
+        )
     }
 
     @Test
@@ -174,6 +175,43 @@ class TtmlParserTest {
         assertEquals(364L, syllables[0].durationMs)
         assertEquals(60182L, syllables[1].timeMs)
         assertEquals(251L, syllables[1].durationMs)
+    }
+
+    @Test
+    fun testLinesAreSortedChronologicallyAcrossDivs() {
+        // Apple TTML puede traer un <div> por voz, cada uno con su propia
+        // timeline. Si el documento no viene en orden cronológico, las líneas
+        // deben quedar ordenadas por tiempo para que la línea activa
+        // (indexOfLast { timeMs <= currentPosition }) sea siempre la correcta.
+        val ttml =
+            """
+            <?xml version="1.0" encoding="UTF-8"?>
+            <tt xmlns="http://www.w3.org/ns/ttml"
+                xmlns:itunes="http://music.apple.com/lyric-ttml-internal"
+                xmlns:ttm="http://www.w3.org/ns/ttml#metadata"
+                itunes:timing="Word">
+              <body>
+                <div>
+                  <p begin="5.000" end="6.000" ttm:agent="v2">
+                    <span begin="5.000" end="6.000">Second voice</span>
+                  </p>
+                </div>
+                <div>
+                  <p begin="2.000" end="3.000" ttm:agent="v1">
+                    <span begin="2.000" end="3.000">First voice</span>
+                  </p>
+                </div>
+              </body>
+            </tt>
+            """.trimIndent()
+
+        val result = TtmlParser.parseTtml(ttml)
+
+        assertEquals(2, result.lines.size)
+        assertEquals(2000L, result.lines[0].timeMs)
+        assertEquals("First voice", result.lines[0].text)
+        assertEquals(5000L, result.lines[1].timeMs)
+        assertEquals("Second voice", result.lines[1].text)
     }
 
     @Test
