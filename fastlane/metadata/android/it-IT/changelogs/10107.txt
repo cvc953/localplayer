@@ -1,0 +1,4 @@
+- I testi dei duetti e delle righe simultanee si evidenziano ciascuno al proprio momento, e i testi TTML con un blocco per voce non appaiono più fuori ordine
+- La barra di avanzamento ondulata ha un indicatore circolare nella posizione attuale, e toccarla o trascinarla cade dove hai indicato
+- I testi si muovono con meno lavoro per frame: il lettore non ridisegna più l'intera schermata per animarli
+- Include anche le correzioni per brani brevi, tasti multimediali e Android 7/12

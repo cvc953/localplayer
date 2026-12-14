@@ -1,0 +1,4 @@
+- Las letras de duetos y líneas simultáneas se resaltan cada una a su tiempo, y las TTML con un bloque por voz ya no aparecen desordenadas
+- La barra de progreso serpenteante tiene un indicador circular en la posición actual, y tocarla o arrastrarla cae donde marcás
+- Las letras se mueven con menos trabajo por cuadro: el reproductor ya no redibuja toda la pantalla para animarlas
+- También llegan las correcciones de canciones cortas, botones multimedia y Android 7/12

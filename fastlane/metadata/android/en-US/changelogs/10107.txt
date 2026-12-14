@@ -1,0 +1,4 @@
+- Duets and overlapping lyric lines now highlight each at its own moment, and TTML lyrics with one block per voice no longer show lines out of order
+- The squiggly progress bar has a circular indicator at the current position, and tapping or dragging lands where you marked
+- Lyrics move with less work per frame: the player no longer redraws the whole screen to animate them
+- Also includes the fixes for short songs, media buttons, and Android 7/12

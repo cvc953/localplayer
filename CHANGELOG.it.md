@@ -7,8 +7,20 @@ e questo progetto aderisce al [Semantic Versioning](https://semver.org/).
 
 ## [Non pubblicato]
 
+## [1.1.7] - 2026-12-14
+
+### Aggiunto
+
+- 🎵 La barra di avanzamento ondulata ora ha un indicatore circolare nella posizione attuale, e toccarla o trascinarla cade esattamente dove hai indicato
+
+### Modificato
+
+- ⚡ I testi sincronizzati vengono disegnati senza ricomporre l'intera schermata a ogni frame: l'avanzamento delle sillabe invalida solo il disegno del testo, così il lettore fa meno lavoro e i testi rispondono più in fretta
+
 ### Corretto
 
+- 🐛 Le righe di testo cantate contemporaneamente (duetti o cori) si evidenziano ciascuna al proprio momento: il riempimento non dipende più da quale riga è attiva
+- 🐛 I testi TTML con un blocco per voce non mostrano più righe fuori ordine: vengono ordinati per timestamp prima di essere mostrati
 - 🐛 L'app non si chiude più quando viene premuto un tasto multimediale (Bluetooth o cuffie) con l'app chiusa: è stato rimosso un broadcast receiver che il sistema usava solo in quel caso e che non aveva alcun service associato
 - 🐛 I brani brevi tornano a comparire nella libreria: è stato rimosso il filtro di durata minima di 30 secondi che la scansione aveva applicato di nuovo, nonostante fosse già stato eliminato
 - 🐛 L'app non si chiude più su Android 12 o precedente all'apertura di un album, artista, genere o playlist: la decodifica dei parametri di navigazione usava un'API Java disponibile solo da Android 13
@@ -339,7 +351,8 @@ e questo progetto aderisce al [Semantic Versioning](https://semver.org/).
 - `Corretto` per correzioni di bug
 - `Sicurezza` per correzioni di vulnerabilità
 
-[Unreleased]: https://github.com/cvc953/localplayer/compare/v1.1.6...HEAD
+[Unreleased]: https://github.com/cvc953/localplayer/compare/v1.1.7...HEAD
+[1.1.7]: https://github.com/cvc953/localplayer/compare/v1.1.6...v1.1.7
 [1.1.6]: https://github.com/cvc953/localplayer/compare/v1.1.5...v1.1.6
 [1.1.5]: https://github.com/cvc953/localplayer/compare/v1.1.4...v1.1.5
 [1.1.0]: https://github.com/cvc953/localplayer/compare/v1.0.11...v1.1.0
