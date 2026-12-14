@@ -11,7 +11,7 @@ import org.json.JSONObject
 import java.io.File
 
 object TtmlCache {
-    private const val CACHE_SCHEMA_VERSION = 5 // Incremented for isSustained support
+    private const val CACHE_SCHEMA_VERSION = 6 // Incremented for chronological line ordering
 
     private fun cacheDir(context: Context): File {
         val dir = File(context.cacheDir, "ttml_cache")

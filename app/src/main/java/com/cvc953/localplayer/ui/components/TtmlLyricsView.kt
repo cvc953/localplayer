@@ -169,10 +169,13 @@ fun TtmlLyricsView(
                 val distance = abs(index - currentIndex)
                 val itemAlpha by animateFloatAsState(
                     targetValue =
-                        when (distance) {
-                            0 -> 1f
-                            1 -> 0.75f
-                            2 -> 0.5f
+                        when {
+                            distance == 0 -> 1f
+                            // Una línea ya cantada conserva su relleno, así que se
+                            // manda más al fondo: sigue habiendo una sola protagonista.
+                            index < currentIndex -> 0.35f
+                            distance == 1 -> 0.75f
+                            distance == 2 -> 0.5f
                             else -> 0.28f
                         },
                     animationSpec = tween(800, easing = FastOutSlowInEasing),

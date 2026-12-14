@@ -77,10 +77,18 @@ object TtmlParser {
             eventType = parser.next()
         }
 
+        // --- Ordenar cronológicamente ---
+        // Un TTML puede traer un <div> por voz, cada uno con su propia timeline.
+        // Sin ordenar, indexOfLast { timeMs <= currentPosition } en la vista
+        // elige una línea del bloque equivocado y el resaltado salta o se atrasa.
+        // sortedBy es estable: con tiempos iguales se respeta el orden del documento.
+        val orderedLines = lines.sortedBy { it.timeMs }
+
         // --- Unir palabras entre líneas (palabras partidas) ---
-        for (i in 1 until lines.size) {
-            val prevLine = lines[i - 1]
-            val currLine = lines[i]
+        val joinedLines = orderedLines.toMutableList()
+        for (i in 1 until joinedLines.size) {
+            val prevLine = joinedLines[i - 1]
+            val currLine = joinedLines[i]
             if (prevLine.syllabus.isNotEmpty() && currLine.syllabus.isNotEmpty()) {
                 val lastPrev = prevLine.syllabus.last()
                 val firstCurr = currLine.syllabus.first()
@@ -93,7 +101,7 @@ object TtmlParser {
                     val newFirst = firstCurr.copy(continuesWord = true)
                     val newSyllabus = currLine.syllabus.toMutableList()
                     newSyllabus[0] = newFirst
-                    lines[i] = currLine.copy(syllabus = newSyllabus)
+                    joinedLines[i] = currLine.copy(syllabus = newSyllabus)
                 }
             }
         }
@@ -101,7 +109,7 @@ object TtmlParser {
         return TtmlLyrics(
             type = timingMode,
             metadata = metadata,
-            lines = lines,
+            lines = joinedLines,
         )
     }
 

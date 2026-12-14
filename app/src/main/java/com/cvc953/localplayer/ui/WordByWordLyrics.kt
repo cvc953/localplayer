@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.cvc953.localplayer.model.TtmlAlignment
 import com.cvc953.localplayer.model.TtmlSyllable
+import com.cvc953.localplayer.util.syllableFillProgress
 
 @Suppress("ktlint:standard:function-naming")
 /*
@@ -43,23 +44,15 @@ import com.cvc953.localplayer.model.TtmlSyllable
 fun SyllableLyric(
     syllable: TtmlSyllable,
     currentPosition: Long,
-    isLineActive: Boolean,
     baseColor: Color,
     activeColor: Color,
     modifier: Modifier = Modifier,
 ) {
     val baseFontSize = 30f
 
-    val rawProgress =
-        if (syllable.durationMs > 0) {
-            ((currentPosition - syllable.timeMs).toFloat() / syllable.durationMs.toFloat()).coerceIn(0f, 1f)
-        } else {
-            // durationMs == 0 → instante sin duración: se colorea full al llegar
-            1f
-        }
-    // Para sílabas sostenidas, clampear el progreso a 1.0 si ya llegó ahí
-    val clampedProgress = if (syllable.isSustained && rawProgress >= 1f) 1f else rawProgress
-    val targetProgress = if (isLineActive && currentPosition >= syllable.timeMs) clampedProgress else 0f
+    // El relleno depende solo del tiempo de la sílaba, no de si la línea es la
+    // activa: con dos voces simultáneas cada una avanza en su momento.
+    val targetProgress = syllableFillProgress(currentPosition, syllable.timeMs, syllable.durationMs)
 
     val horizontalPadding = if (syllable.continuesWord) 0.dp else 3.dp
 
@@ -92,15 +85,7 @@ fun BackgroundSyllableLyric(
     if (!isLineActive) return
     val baseFontSize = 20f
 
-    val rawProgress =
-        if (syllable.durationMs > 0) {
-            ((currentPosition - syllable.timeMs).toFloat() / syllable.durationMs.toFloat()).coerceIn(0f, 1f)
-        } else {
-            1f
-        }
-    // Para sílabas sostenidas, clampear el progreso a 1.0 si ya llegó ahí
-    val clampedProgress = if (syllable.isSustained && rawProgress >= 1f) 1f else rawProgress
-    val targetProgress = if (currentPosition >= syllable.timeMs) clampedProgress else 0f
+    val targetProgress = syllableFillProgress(currentPosition, syllable.timeMs, syllable.durationMs)
     val horizontalPadding = if (syllable.continuesWord) 0.dp else 3.dp
 
     Row(modifier = modifier.padding(end = horizontalPadding)) {
@@ -240,7 +225,6 @@ fun WordByWordLine(
                             SyllableLyric(
                                 syllable = syllable,
                                 currentPosition = currentPosition,
-                                isLineActive = isActive,
                                 baseColor = baseColor,
                                 activeColor = activeColor,
                             )
@@ -251,7 +235,6 @@ fun WordByWordLine(
                                 SyllableLyric(
                                     syllable = syllable,
                                     currentPosition = currentPosition,
-                                    isLineActive = isActive,
                                     baseColor = baseColor,
                                     activeColor = activeColor,
                                 )
