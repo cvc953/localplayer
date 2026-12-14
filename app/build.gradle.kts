@@ -43,8 +43,8 @@ android {
         targetSdk = 36
 
         // Leídos por el checker de F-Droid. No convertir en expresiones.
-        versionCode = 10106
-        versionName = "1.1.6"
+        versionCode = 10107
+        versionName = "1.1.7"
 
         // Overrides de CI. Se aplican después de los literales a propósito.
         overrideVersionCode?.let { versionCode = it }

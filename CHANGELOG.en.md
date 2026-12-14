@@ -7,8 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.1.7] - 2026-12-14
+
+### Added
+
+- 🎵 The squiggly progress bar now has a circular indicator at the current position, and tapping or dragging it lands exactly where you marked
+
+### Changed
+
+- ⚡ Synced lyrics are drawn without recomposing the whole screen on every frame: syllable progress only invalidates the text drawing, so the player does less work and the lyrics respond faster
+
 ### Fixed
 
+- 🐛 Lyric lines sung at the same time (duets or choruses) now highlight each at its own moment: the fill no longer depends on which line is active
+- 🐛 TTML lyrics with one block per voice no longer show lines out of order: they are sorted by timestamp before being displayed
 - 🐛 The app no longer crashes when a media button (Bluetooth or headset) is pressed while the app is closed: a broadcast receiver that only the system used in that case and that had no associated service was removed
 - 🐛 Short songs appear in the library again: the 30-second minimum duration filter was removed from the scan, which had applied it again even though it had been deleted before
 - 🐛 The app no longer crashes on Android 12 or lower when opening an album, artist, genre, or playlist: decoding the navigation parameters used a Java API only available from Android 13
@@ -339,7 +351,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - `Fixed` for bug fixes
 - `Security` for vulnerability fixes
 
-[Unreleased]: https://github.com/cvc953/localplayer/compare/v1.1.6...HEAD
+[Unreleased]: https://github.com/cvc953/localplayer/compare/v1.1.7...HEAD
+[1.1.7]: https://github.com/cvc953/localplayer/compare/v1.1.6...v1.1.7
 [1.1.6]: https://github.com/cvc953/localplayer/compare/v1.1.5...v1.1.6
 [1.1.5]: https://github.com/cvc953/localplayer/compare/v1.1.4...v1.1.5
 [1.1.0]: https://github.com/cvc953/localplayer/compare/v1.0.11...v1.1.0
