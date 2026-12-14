@@ -23,14 +23,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
-import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
@@ -47,10 +45,8 @@ private val LINE_AMPLITUDE = 5.dp
 private val PHASE_SPEED = 60.dp
 private val STROKE_WIDTH = 5.dp
 
-// Lado del thumb cuadrado, en dp. Girado 45° se ve como rombo.
-private val THUMB_SIZE = 12.dp
-private const val THUMB_ROTATION_DEGREES = -45f
-private const val SQRT2_OVER_2 = 0.7071068f
+// Radio del thumb. Un círculo de 16dp entra holgado en los 28dp de alto.
+private val THUMB_RADIUS = 8.dp
 private const val DISABLED_ALPHA = 77f / 255f
 private const val BAR_HEIGHT = 28
 
@@ -70,11 +66,11 @@ fun SquigglyProgressBar(
     val lineAmplitudePx = with(density) { LINE_AMPLITUDE.toPx() }
     val phaseSpeedPx = with(density) { PHASE_SPEED.toPx() }
     val strokeWidthPx = with(density) { STROKE_WIDTH.toPx() }
-    val thumbSizePx = with(density) { THUMB_SIZE.toPx() }
+    val thumbRadiusPx = with(density) { THUMB_RADIUS.toPx() }
 
-    // Al girarlo 45°, el cuadrado sobresale media diagonal a cada costado: ese
-    // es el margen que necesita el recorrido en las puntas.
-    val trackEndRadiusPx = maxOf(strokeWidthPx / 2f, thumbSizePx * SQRT2_OVER_2)
+    // El círculo sobresale su radio a cada costado: ese es el margen que
+    // necesita el recorrido en las puntas.
+    val trackEndRadiusPx = maxOf(strokeWidthPx / 2f, thumbRadiusPx)
 
     val periodPx = 2f * waveLengthPx / 5f
     val infiniteTransition = rememberInfiniteTransition(label = "squiggly-phase")
@@ -208,16 +204,12 @@ fun SquigglyProgressBar(
                 }
             }
 
-            // Thumb: cuadrado perfecto girado 45° en sentido antihorario, o sea
-            // un rombo. Gira alrededor de su centro, que es el borde del
-            // progreso, así el vértice izquierdo cae justo en el inicio.
-            rotate(degrees = THUMB_ROTATION_DEGREES, pivot = Offset(playedX, barCenter)) {
-                drawRect(
-                    color = color,
-                    topLeft = Offset(playedX - thumbSizePx / 2f, barCenter - thumbSizePx / 2f),
-                    size = Size(thumbSizePx, thumbSizePx),
-                )
-            }
+            // Thumb circular, centrado en el borde del progreso.
+            drawCircle(
+                color = color,
+                radius = thumbRadiusPx,
+                center = Offset(playedX, barCenter),
+            )
         }
     }
 }
