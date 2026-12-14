@@ -33,6 +33,8 @@ import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
+import com.cvc953.localplayer.util.progressFractionAt
+import com.cvc953.localplayer.util.progressTrackInset
 import kotlinx.coroutines.delay
 import kotlin.math.PI
 import kotlin.math.sin
@@ -42,6 +44,9 @@ private val WAVE_LENGTH = 100.dp
 private val LINE_AMPLITUDE = 5.dp
 private val PHASE_SPEED = 60.dp
 private val STROKE_WIDTH = 5.dp
+
+// Radio del thumb. Un círculo de 16dp entra holgado en los 28dp de alto.
+private val THUMB_RADIUS = 8.dp
 private const val DISABLED_ALPHA = 77f / 255f
 private const val BAR_HEIGHT = 28
 
@@ -61,6 +66,11 @@ fun SquigglyProgressBar(
     val lineAmplitudePx = with(density) { LINE_AMPLITUDE.toPx() }
     val phaseSpeedPx = with(density) { PHASE_SPEED.toPx() }
     val strokeWidthPx = with(density) { STROKE_WIDTH.toPx() }
+    val thumbRadiusPx = with(density) { THUMB_RADIUS.toPx() }
+
+    // El círculo sobresale su radio a cada costado: ese es el margen que
+    // necesita el recorrido en las puntas.
+    val trackEndRadiusPx = maxOf(strokeWidthPx / 2f, thumbRadiusPx)
 
     val periodPx = 2f * waveLengthPx / 5f
     val infiniteTransition = rememberInfiniteTransition(label = "squiggly-phase")
@@ -117,7 +127,7 @@ fun SquigglyProgressBar(
                     detectTapGestures(
                         onTap = { offset ->
                             if (duration <= 0L) return@detectTapGestures
-                            val fraction = (offset.x / size.width).coerceIn(0f, 1f)
+                            val fraction = progressFractionAt(offset.x, size.width.toFloat(), trackEndRadiusPx)
                             onSeek((fraction * duration).toLong())
                         },
                     )
@@ -126,13 +136,13 @@ fun SquigglyProgressBar(
                         onDragStart = { offset ->
                             if (duration <= 0L) return@detectHorizontalDragGestures
                             onSeekStart()
-                            val fraction = (offset.x / size.width).coerceIn(0f, 1f)
+                            val fraction = progressFractionAt(offset.x, size.width.toFloat(), trackEndRadiusPx)
                             onSeek((fraction * duration).toLong())
                         },
                         onHorizontalDrag = { change, _ ->
                             if (duration <= 0L) return@detectHorizontalDragGestures
                             change.consume()
-                            val fraction = (change.position.x / size.width).coerceIn(0f, 1f)
+                            val fraction = progressFractionAt(change.position.x, size.width.toFloat(), trackEndRadiusPx)
                             onSeek((fraction * duration).toLong())
                         },
                         onDragEnd = {
@@ -147,7 +157,13 @@ fun SquigglyProgressBar(
         Canvas(modifier = Modifier.fillMaxSize()) {
             val phaseOffset = phaseOffsetNormalized * waveLengthPx
             val amplitudePx = lineAmplitudePx * heightFraction
-            val totalProgressPx = size.width * progress.coerceIn(0f, 1f)
+            val barCenter = size.height / 2f
+
+            // El thumb ocupa las puntas, así que el recorrido arranca y termina
+            // media diagonal adentro (mismo margen que usa el mapeo del toque).
+            val inset = progressTrackInset(trackEndRadiusPx, size.width)
+            val trackWidth = (size.width - inset * 2f).coerceAtLeast(0f)
+            val playedX = inset + trackWidth * progress.coerceIn(0f, 1f)
             val waveStart = -phaseOffset - waveLengthPx / 5f
 
             path.rewind()
@@ -157,17 +173,15 @@ fun SquigglyProgressBar(
                 waveEnd = size.width,
                 waveLengthPx = waveLengthPx,
                 amplitudePx = amplitudePx,
-                progressPx = totalProgressPx,
-                transitionEnabled = true,
+                progressPx = playedX,
             )
 
             val clipHalfHeight = amplitudePx + strokeWidthPx
-            val barCenter = size.height / 2f
 
             clipRect(
                 left = 0f,
                 top = (barCenter - clipHalfHeight).coerceAtLeast(0f),
-                right = totalProgressPx,
+                right = playedX,
                 bottom = (barCenter + clipHalfHeight).coerceAtMost(size.height),
             ) {
                 translate(top = barCenter) {
@@ -176,7 +190,7 @@ fun SquigglyProgressBar(
             }
 
             clipRect(
-                left = totalProgressPx,
+                left = playedX,
                 top = (barCenter - clipHalfHeight).coerceAtLeast(0f),
                 right = size.width,
                 bottom = (barCenter + clipHalfHeight).coerceAtMost(size.height),
@@ -190,13 +204,11 @@ fun SquigglyProgressBar(
                 }
             }
 
-            val k = 2f * PI.toFloat() / periodPx
-            val yDot = computeEnvelope(0f, transitionEnabled = true, totalProgressPx, waveLengthPx, amplitudePx) *
-                sin(k * (0f + phaseOffset + waveLengthPx / 5f))
+            // Thumb circular, centrado en el borde del progreso.
             drawCircle(
                 color = color,
-                radius = strokeWidthPx / 5f,
-                center = Offset(0f, barCenter + yDot),
+                radius = thumbRadiusPx,
+                center = Offset(playedX, barCenter),
             )
         }
     }
@@ -204,14 +216,15 @@ fun SquigglyProgressBar(
 
 private fun computeEnvelope(
     x: Float,
-    transitionEnabled: Boolean,
     progressPx: Float,
     waveLengthPx: Float,
     amplitudePx: Float,
 ): Float {
-    if (!transitionEnabled) return amplitudePx
-    val length = TRANSITION_PERIODS * waveLengthPx
-    val coeff = lerpInvSat(start = progressPx + length / 2f, end = progressPx - length / 2f, value = x)
+    // La onda se aplana exactamente en el borde del progreso, que es donde
+    // vive el thumb: la parte ya reproducida entra en fase con la línea recta
+    // y el tramo no reproducido queda plano, igual que en Metrolist.
+    val fadeLength = TRANSITION_PERIODS * waveLengthPx / 2f
+    val coeff = lerpInvSat(start = progressPx, end = progressPx - fadeLength, value = x)
     return amplitudePx * coeff
 }
 
@@ -228,7 +241,6 @@ private fun buildWavePath(
     waveLengthPx: Float,
     amplitudePx: Float,
     progressPx: Float,
-    transitionEnabled: Boolean,
 ) {
     val period = 2f * waveLengthPx / 5f
     val k = 2f * PI.toFloat() / period
@@ -237,7 +249,7 @@ private fun buildWavePath(
     path.moveTo(waveStart, 0f)
     var x = waveStart
     while (x < waveEnd) {
-        val env = computeEnvelope(x, transitionEnabled, progressPx, waveLengthPx, amplitudePx)
+        val env = computeEnvelope(x, progressPx, waveLengthPx, amplitudePx)
         val y = if (env > 0f) env * sin(k * (x - waveStart)) else 0f
         path.lineTo(x, y)
         x += step
