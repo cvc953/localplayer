@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LongState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -43,23 +44,20 @@ import com.cvc953.localplayer.util.syllableFillProgress
 @Composable
 fun SyllableLyric(
     syllable: TtmlSyllable,
-    currentPosition: Long,
+    positionState: LongState,
     baseColor: Color,
     activeColor: Color,
     modifier: Modifier = Modifier,
 ) {
     val baseFontSize = 30f
-
-    // El relleno depende solo del tiempo de la sílaba, no de si la línea es la
-    // activa: con dos voces simultáneas cada una avanza en su momento.
-    val targetProgress = syllableFillProgress(currentPosition, syllable.timeMs, syllable.durationMs)
-
     val horizontalPadding = if (syllable.continuesWord) 0.dp else 3.dp
 
     Row(modifier = modifier.padding(end = horizontalPadding)) {
         ProgressiveFillSyllableText(
             text = syllable.text,
-            progress = targetProgress,
+            timeMs = syllable.timeMs,
+            durationMs = syllable.durationMs,
+            positionState = positionState,
             baseColor = baseColor,
             activeColor = activeColor,
             fontSizeSp = baseFontSize,
@@ -75,7 +73,7 @@ fun SyllableLyric(
 @Composable
 fun BackgroundSyllableLyric(
     syllable: TtmlSyllable,
-    currentPosition: Long,
+    positionState: LongState,
     isLineActive: Boolean,
     baseColor: Color,
     activeColor: Color,
@@ -84,14 +82,14 @@ fun BackgroundSyllableLyric(
     // Solo mostrar si la línea está activa
     if (!isLineActive) return
     val baseFontSize = 20f
-
-    val targetProgress = syllableFillProgress(currentPosition, syllable.timeMs, syllable.durationMs)
     val horizontalPadding = if (syllable.continuesWord) 0.dp else 3.dp
 
     Row(modifier = modifier.padding(end = horizontalPadding)) {
         ProgressiveFillSyllableText(
             text = syllable.text,
-            progress = targetProgress,
+            timeMs = syllable.timeMs,
+            durationMs = syllable.durationMs,
+            positionState = positionState,
             baseColor = baseColor,
             activeColor = activeColor,
             fontSizeSp = baseFontSize,
@@ -104,14 +102,14 @@ fun BackgroundSyllableLyric(
 @Composable
 private fun ProgressiveFillSyllableText(
     text: String,
-    progress: Float,
+    timeMs: Long,
+    durationMs: Long,
+    positionState: LongState,
     baseColor: Color,
     activeColor: Color,
     fontSizeSp: Float,
     lineHeightSp: Float,
 ) {
-    val clampedProgress = progress.coerceIn(0f, 1f)
-
     Box {
         Text(
             text = text,
@@ -130,9 +128,13 @@ private fun ProgressiveFillSyllableText(
             softWrap = true,
             modifier =
                 Modifier.drawWithContent {
-                    val clipRight = size.width * clampedProgress
+                    // Lectura en fase de dibujo: el progreso se recalcula cada
+                    // frame sin recomponer ni re-medir el texto. El relleno
+                    // depende solo del tiempo de la sílaba, así que dos voces
+                    // simultáneas avanzan cada una en su momento.
+                    val progress = syllableFillProgress(positionState.longValue, timeMs, durationMs)
 
-                    clipRect(right = clipRight) {
+                    clipRect(right = size.width * progress) {
                         this@drawWithContent.drawContent()
                     }
                 },
@@ -149,7 +151,7 @@ private fun ProgressiveFillSyllableText(
 fun WordByWordLine(
     modifier: Modifier = Modifier,
     syllables: List<TtmlSyllable>,
-    currentPosition: Long,
+    positionState: LongState,
     isActive: Boolean,
     baseColor: Color = Color(0xFF707070),
     activeColor: Color = Color.White,
@@ -224,7 +226,7 @@ fun WordByWordLine(
                         wordBuffer.forEach { syllable ->
                             SyllableLyric(
                                 syllable = syllable,
-                                currentPosition = currentPosition,
+                                positionState = positionState,
                                 baseColor = baseColor,
                                 activeColor = activeColor,
                             )
@@ -234,7 +236,7 @@ fun WordByWordLine(
                             wordBuffer.forEach { syllable ->
                                 SyllableLyric(
                                     syllable = syllable,
-                                    currentPosition = currentPosition,
+                                    positionState = positionState,
                                     baseColor = baseColor,
                                     activeColor = activeColor,
                                 )
@@ -267,7 +269,7 @@ fun WordByWordLine(
                     backgroundSyllables.forEach { syllable ->
                         BackgroundSyllableLyric(
                             syllable = syllable,
-                            currentPosition = currentPosition,
+                            positionState = positionState,
                             isLineActive = isActive,
                             baseColor = baseColor,
                             activeColor = activeColor.copy(alpha = 0.6f),

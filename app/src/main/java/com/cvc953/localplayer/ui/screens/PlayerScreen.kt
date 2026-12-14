@@ -175,16 +175,21 @@ fun PlayerScreen(
     // High-frequency position reads for syllable-level lyrics.
     // PlayerController only polls at 1Hz (battery-friendly), but syllables
     // last 100-800ms — too fast for 1Hz updates. We read MediaPlayer directly
-    // at ~50ms when lyrics are visible and playing. When paused, the real
+    // once per frame while lyrics are visible and playing. When paused, the real
     // position stays frozen, so there's zero drift.
+    //
+    // It is a State object on purpose: written here, but read only inside the
+    // lyrics subtree, and the syllable fill reads it in the draw phase. Writing
+    // a state that nothing in this scope reads does not recompose PlayerScreen,
+    // so the 60Hz updates cost a redraw instead of a full-screen recomposition.
     val hasLyrics = ttmlLyrics?.lines?.isNotEmpty() == true || (lyrics.isNotEmpty() && !isInstrumental)
-    var lyricsPosition by remember { mutableLongStateOf(0L) }
+    val lyricsPosition = remember { mutableLongStateOf(0L) }
 
     LaunchedEffect(playerState.isPlaying, hasLyrics) {
         if (!playerState.isPlaying || !hasLyrics) return@LaunchedEffect
         while (true) {
             withFrameNanos { }
-            lyricsPosition = playbackViewModel.getCurrentPosition()
+            lyricsPosition.longValue = playbackViewModel.getCurrentPosition()
         }
     }
 
@@ -412,7 +417,7 @@ fun PlayerScreen(
                             // Mostrar letras palabra por palabra
                             TtmlLyricsView(
                                 lines = ttmlLyrics!!.lines,
-                                currentPosition = lyricsPosition,
+                                positionState = lyricsPosition,
                                 modifier = Modifier.fillMaxSize(),
                                 dominantColor = dominantColor,
                                 useDynamicBackground = dynamicColorEnabled,
@@ -424,7 +429,7 @@ fun PlayerScreen(
                             // Fallback a letras línea por línea
                             LyricsView(
                                 lyrics = lyrics,
-                                currentPosition = lyricsPosition,
+                                positionState = lyricsPosition,
                                 modifier = Modifier.fillMaxSize(),
                                 dominantColor = dominantColor,
                                 useDynamicBackground = dynamicColorEnabled,

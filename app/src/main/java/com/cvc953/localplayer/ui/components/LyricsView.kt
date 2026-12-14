@@ -19,6 +19,8 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.LongState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -38,7 +40,7 @@ import kotlin.math.abs
 @Composable
 fun LyricsView(
     lyrics: List<LrcLine>,
-    currentPosition: Long,
+    positionState: LongState,
     modifier: Modifier = Modifier.Companion,
     dominantColor: Color = Color.Companion.Black,
     useDynamicBackground: Boolean = true,
@@ -67,10 +69,11 @@ fun LyricsView(
         }.distinctBy { it.first }
     }
 
-    val currentIndex =
-        remember(timedLyrics, currentPosition) {
-            timedLyrics.indexOfLast { it.timeMs <= currentPosition }
+    val currentIndex by remember(timedLyrics) {
+        derivedStateOf {
+            timedLyrics.indexOfLast { it.timeMs <= positionState.longValue }
         }
+    }
 
     LaunchedEffect(currentIndex) {
         if (currentIndex < 0) return@LaunchedEffect
@@ -111,6 +114,15 @@ fun LyricsView(
 
     val gapThreshold = 7000L
 
+    // Derivado fuera del LazyColumn: leer la posición cruda dentro del DSL
+    // volvería a recomponer toda la vista en cada frame.
+    val firstLineStart = timedLyrics.firstOrNull()?.timeMs ?: 0L
+    val isIntroGapActive by remember(firstLineStart) {
+        derivedStateOf {
+            firstLineStart > gapThreshold && positionState.longValue in 0 until firstLineStart
+        }
+    }
+
     Box(
         modifier =
             modifier
@@ -136,27 +148,21 @@ fun LyricsView(
             verticalArrangement = Arrangement.spacedBy(12.dp),
             modifier = Modifier.Companion.fillMaxSize(),
         ) {
-            if (timedLyrics.isNotEmpty()) {
-                val firstLineStart = timedLyrics.first().timeMs
-                if (firstLineStart > gapThreshold) {
-                    val isIntroGapActive = currentPosition in 0 until firstLineStart
-                    if (isIntroGapActive) {
-                        item {
-                            Box(
-                                modifier =
-                                    Modifier.Companion
-                                        .fillMaxSize()
-                                        .padding(vertical = 20.dp),
-                                contentAlignment = Alignment.Companion.Center,
-                            ) {
-                                LoadingDotsAnimation(
-                                    isVisible = true,
-                                    durationMs = firstLineStart,
-                                    elapsedMs = currentPosition,
-                                    brightColor = activeLyricColor,
-                                )
-                            }
-                        }
+            if (isIntroGapActive) {
+                item {
+                    Box(
+                        modifier =
+                            Modifier.Companion
+                                .fillMaxSize()
+                                .padding(vertical = 20.dp),
+                        contentAlignment = Alignment.Companion.Center,
+                    ) {
+                        LoadingDotsAnimation(
+                            isVisible = true,
+                            durationMs = firstLineStart,
+                            elapsedMs = positionState.longValue,
+                            brightColor = activeLyricColor,
+                        )
                     }
                 }
             }
@@ -196,8 +202,11 @@ fun LyricsView(
                     val nextLineStart = timedLyrics[index + 1].timeMs
                     val gapDuration = nextLineStart - currentLineStart
                     if (gapDuration > gapThreshold) {
-                        val isGapActive =
-                            currentPosition in currentLineStart..<nextLineStart
+                        val isGapActive by remember(currentLineStart, nextLineStart) {
+                            derivedStateOf {
+                                positionState.longValue in currentLineStart..<nextLineStart
+                            }
+                        }
                         if (isGapActive) {
                             Box(
                                 modifier =
@@ -209,7 +218,7 @@ fun LyricsView(
                                 LoadingDotsAnimation(
                                     isVisible = true,
                                     durationMs = gapDuration,
-                                    elapsedMs = currentPosition - currentLineStart,
+                                    elapsedMs = positionState.longValue - currentLineStart,
                                     brightColor = activeLyricColor,
                                 )
                             }
