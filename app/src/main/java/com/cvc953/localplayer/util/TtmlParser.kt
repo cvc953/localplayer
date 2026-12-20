@@ -6,6 +6,7 @@ import com.cvc953.localplayer.model.TtmlLyrics
 import com.cvc953.localplayer.model.TtmlMetadata
 import com.cvc953.localplayer.model.TtmlSyllable
 import com.cvc953.localplayer.model.alignmentFromAgent
+import java.util.Locale
 import kotlin.math.roundToLong
 import org.xmlpull.v1.XmlPullParser
 import org.xmlpull.v1.XmlPullParserFactory
@@ -16,20 +17,32 @@ import org.xmlpull.v1.XmlPullParserFactory
  */
 object TtmlParser {
     private const val NS_ITUNES = "http://music.apple.com/lyric-ttml-internal"
+    private const val NS_ITUNES_EXT = "http://itunes.apple.com/lyric-ttml-extensions"
     private const val NS_TTM = "http://www.w3.org/ns/ttml#metadata"
+    private const val NS_XML = "http://www.w3.org/XML/1998/namespace"
+
+    private data class ParsedLine(
+        val line: TtmlLine,
+        val itunesKey: String? = null,
+        val inlineTranslation: String? = null,
+    )
 
     // Reuse factory to avoid expensive re-instantiation
     private val factory: XmlPullParserFactory = XmlPullParserFactory.newInstance().apply { isNamespaceAware = true }
 
-    // Simple in-memory cache to avoid reparsing identical TTML content
-    private val cache = mutableMapOf<Int, TtmlLyrics>()
+    // Simple in-memory cache keyed by locale and TTML content fingerprint
+    private val cache = mutableMapOf<String, TtmlLyrics>()
 
     val dashChars = setOf('-', '\u2013', '\u2014', '\u2010')
     val spaceChars = setOf(' ', '\u0020', '\u3000')
 
-    fun parseTtml(content: String): TtmlLyrics {
-        // cheap fingerprint: hashCode + length to reduce collision chance
-        val key = content.hashCode() xor content.length
+    fun parseTtml(
+        content: String,
+        preferredLocaleTag: String = Locale.getDefault().toLanguageTag(),
+    ): TtmlLyrics {
+        val normalizedLocale = normalizeLanguageTag(preferredLocaleTag)
+        // Include normalized locale in cache key so locale changes do not return stale translations
+        val key = "$normalizedLocale|${content.hashCode()}|${content.length}"
         synchronized(cache) {
             cache[key]?.let { return it }
         }
@@ -37,7 +50,7 @@ object TtmlParser {
         val parser = factory.newPullParser()
         parser.setInput(content.reader())
 
-        val result = parseTtmlDocument(parser)
+        val result = parseTtmlDocument(parser, normalizedLocale)
 
         synchronized(cache) {
             // keep cache bounded
@@ -48,10 +61,15 @@ object TtmlParser {
         return result
     }
 
-    private fun parseTtmlDocument(parser: XmlPullParser): TtmlLyrics {
+    private fun parseTtmlDocument(
+        parser: XmlPullParser,
+        normalizedLocale: String,
+    ): TtmlLyrics {
         val metadata = TtmlMetadata()
-        val lines = mutableListOf<TtmlLine>()
+        val parsedLines = mutableListOf<ParsedLine>()
+        val translationsByLang = LinkedHashMap<String, MutableMap<String, String>>()
         var timingMode = "Word"
+        var rootLanguage = ""
 
         var eventType = parser.eventType
         while (eventType != XmlPullParser.END_DOCUMENT) {
@@ -59,23 +77,50 @@ object TtmlParser {
                 XmlPullParser.START_TAG -> {
                     when (parser.name) {
                         "tt" -> {
-                            // Get timing mode from root element
+                            // Get timing mode and optional root language from <tt>
                             timingMode = parser.getAttributeValue(NS_ITUNES, "timing") ?: "Word"
+                            rootLanguage = getXmlLangAttribute(parser)?.trim().orEmpty()
                         }
 
                         "head" -> {
-                            parseHead(parser, metadata)
+                            parseHead(parser, metadata, translationsByLang)
                         }
 
                         "div" -> {
                             // Parse lyrics lines within div
-                            lines.addAll(parseDiv(parser))
+                            parsedLines.addAll(parseDiv(parser))
                         }
                     }
                 }
             }
             eventType = parser.next()
         }
+
+        if (metadata.language.isBlank() && rootLanguage.isNotEmpty()) {
+            metadata.language = rootLanguage
+        }
+
+        val selectedTranslations =
+            selectTranslationLanguage(
+                translationsByLang = translationsByLang,
+                preferredLocaleTag = normalizedLocale,
+                songLanguageTag = metadata.language,
+            )?.let { translationsByLang[it] }
+
+        val lines =
+            parsedLines.map { parsed ->
+                val translation =
+                    parsed.itunesKey
+                        ?.let { key -> selectedTranslations?.get(key) }
+                        ?.trim()
+                        ?.ifEmpty { null }
+                        ?: parsed.inlineTranslation
+                if (translation != null) {
+                    parsed.line.copy(translation = translation)
+                } else {
+                    parsed.line
+                }
+            }
 
         // --- Ordenar cronológicamente ---
         // Un TTML puede traer un <div> por voz, cada uno con su propia timeline.
@@ -113,8 +158,8 @@ object TtmlParser {
         )
     }
 
-    private fun parseDiv(parser: XmlPullParser): List<TtmlLine> {
-        val lines = mutableListOf<TtmlLine>()
+    private fun parseDiv(parser: XmlPullParser): List<ParsedLine> {
+        val lines = mutableListOf<ParsedLine>()
         var depth = 1
 
         while (depth > 0) {
@@ -140,13 +185,17 @@ object TtmlParser {
     /**
      * Parsea el <head> del TTML para extraer metadatos.
      */
-    private fun parseHead(parser: XmlPullParser, metadata: TtmlMetadata) {
+    private fun parseHead(
+        parser: XmlPullParser,
+        metadata: TtmlMetadata,
+        translationsByLang: LinkedHashMap<String, MutableMap<String, String>>,
+    ) {
         while (parser.next() != XmlPullParser.END_DOCUMENT) {
             if (parser.eventType == XmlPullParser.START_TAG && parser.name == "metadata") {
-                parseMetadata(parser, metadata)
+                parseMetadata(parser, metadata, translationsByLang)
+            } else if (parser.eventType == XmlPullParser.END_TAG && parser.name == "head") {
                 return
             }
-            if (parser.eventType == XmlPullParser.END_TAG && parser.name == "head") return
         }
     }
 
@@ -157,21 +206,216 @@ object TtmlParser {
      *   <ttm:lang>, <ttm:source>
      * así como <songwriters> con múltiples <writer> hijos.
      */
-    private fun parseMetadata(parser: XmlPullParser, metadata: TtmlMetadata) {
-        while (parser.next() != XmlPullParser.END_DOCUMENT) {
-            if (parser.eventType == XmlPullParser.START_TAG) {
-                when (parser.name) {
-                    "title" -> { if (parser.namespace == NS_TTM) metadata.title = parser.nextText().trim() }
-                    "artist" -> { if (parser.namespace == NS_TTM) metadata.artist = parser.nextText().trim() }
-                    "album" -> { if (parser.namespace == NS_TTM) metadata.album = parser.nextText().trim() }
-                    "lang" -> { if (parser.namespace == NS_TTM) metadata.language = parser.nextText().trim() }
-                    "source" -> { if (parser.namespace == NS_TTM) metadata.source = parser.nextText().trim() }
-                    "songwriters" -> parseSongwriters(parser, metadata)
+    private fun parseMetadata(
+        parser: XmlPullParser,
+        metadata: TtmlMetadata,
+        translationsByLang: LinkedHashMap<String, MutableMap<String, String>>,
+    ) {
+        var depth = 1
+        while (depth > 0) {
+            when (parser.next()) {
+                XmlPullParser.END_DOCUMENT -> return
+                XmlPullParser.START_TAG -> {
+                    when (parser.name) {
+                        "title" -> if (parser.namespace == NS_TTM) metadata.title = parser.nextText().trim() else depth++
+                        "artist" -> if (parser.namespace == NS_TTM) metadata.artist = parser.nextText().trim() else depth++
+                        "album" -> if (parser.namespace == NS_TTM) metadata.album = parser.nextText().trim() else depth++
+                        "lang" -> if (parser.namespace == NS_TTM) metadata.language = parser.nextText().trim() else depth++
+                        "source" -> if (parser.namespace == NS_TTM) metadata.source = parser.nextText().trim() else depth++
+                        "songwriters" -> parseSongwriters(parser, metadata)
+                        "iTunesMetadata" -> parseITunesMetadata(parser, metadata, translationsByLang)
+                        else -> depth++
+                    }
                 }
-            } else if (parser.eventType == XmlPullParser.END_TAG && parser.name == "metadata") {
-                return
+                XmlPullParser.END_TAG -> {
+                    depth--
+                }
             }
         }
+    }
+
+    /**
+     * Parses Apple Music <iTunesMetadata> regardless of namespace, extracting
+     * <translations> and preserving nested <songwriters> metadata.
+     */
+    private fun parseITunesMetadata(
+        parser: XmlPullParser,
+        metadata: TtmlMetadata,
+        translationsByLang: LinkedHashMap<String, MutableMap<String, String>>,
+    ) {
+        var depth = 1
+        while (depth > 0) {
+            when (parser.next()) {
+                XmlPullParser.END_DOCUMENT -> return
+                XmlPullParser.START_TAG -> {
+                    when (parser.name) {
+                        "translations" -> parseTranslations(parser, translationsByLang)
+                        "songwriters" -> parseSongwriters(parser, metadata)
+                        else -> depth++
+                    }
+                }
+                XmlPullParser.END_TAG -> {
+                    depth--
+                }
+            }
+        }
+    }
+
+    private fun parseTranslations(
+        parser: XmlPullParser,
+        translationsByLang: LinkedHashMap<String, MutableMap<String, String>>,
+    ) {
+        var depth = 1
+        while (depth > 0) {
+            when (parser.next()) {
+                XmlPullParser.END_DOCUMENT -> return
+                XmlPullParser.START_TAG -> {
+                    if (parser.name == "translation") {
+                        val langKey = getXmlLangAttribute(parser)?.let(::normalizeLanguageTag).orEmpty()
+                        if (langKey.isNotEmpty()) {
+                            val entries = translationsByLang.getOrPut(langKey) { linkedMapOf() }
+                            parseTranslationEntries(parser, entries)
+                        } else {
+                            skipElement(parser)
+                        }
+                    } else {
+                        depth++
+                    }
+                }
+                XmlPullParser.END_TAG -> {
+                    depth--
+                }
+            }
+        }
+    }
+
+    private fun parseTranslationEntries(
+        parser: XmlPullParser,
+        entries: MutableMap<String, String>,
+    ) {
+        var depth = 1
+        while (depth > 0) {
+            when (parser.next()) {
+                XmlPullParser.END_DOCUMENT -> return
+                XmlPullParser.START_TAG -> {
+                    if (parser.name == "text") {
+                        val forKey = parser.getAttributeValue(null, "for")?.trim().orEmpty()
+                        val text = readElementText(parser)
+                        if (forKey.isNotEmpty() && text.isNotEmpty()) {
+                            entries[forKey] = text
+                        }
+                    } else {
+                        depth++
+                    }
+                }
+                XmlPullParser.END_TAG -> {
+                    depth--
+                }
+            }
+        }
+    }
+
+    /**
+     * Reads text content across nested elements (e.g. <span ttm:role="x-bg">)
+     * using explicit depth tracking instead of XmlPullParser.nextText().
+     */
+    private fun readElementText(parser: XmlPullParser): String {
+        val builder = StringBuilder()
+        val bgSpanDepths = mutableListOf<Int>()
+        var depth = 1
+
+        while (depth > 0) {
+            when (parser.next()) {
+                XmlPullParser.END_DOCUMENT -> break
+                XmlPullParser.START_TAG -> {
+                    depth++
+                    if (parser.name == "br") {
+                        if (builder.isNotEmpty() && !builder.last().isWhitespace()) {
+                            builder.append(' ')
+                        }
+                    } else if (parser.name == "span" && parser.getAttributeValue(NS_TTM, "role") == "x-bg") {
+                        if (builder.isNotEmpty() && !builder.last().isWhitespace()) {
+                            builder.append(' ')
+                        }
+                        bgSpanDepths.add(depth)
+                    }
+                }
+                XmlPullParser.TEXT -> {
+                    val text = parser.text
+                    if (!text.isNullOrEmpty()) {
+                        builder.append(text)
+                    }
+                }
+                XmlPullParser.END_TAG -> {
+                    if (bgSpanDepths.lastOrNull() == depth) {
+                        bgSpanDepths.removeAt(bgSpanDepths.lastIndex)
+                        if (builder.isNotEmpty() && !builder.last().isWhitespace()) {
+                            builder.append(' ')
+                        }
+                    }
+                    depth--
+                }
+            }
+        }
+
+        return builder.toString().replace(Regex("\\s+"), " ").trim()
+    }
+
+    private fun skipElement(parser: XmlPullParser) {
+        var depth = 1
+        while (depth > 0) {
+            when (parser.next()) {
+                XmlPullParser.END_DOCUMENT -> return
+                XmlPullParser.START_TAG -> depth++
+                XmlPullParser.END_TAG -> depth--
+            }
+        }
+    }
+
+    private fun getXmlLangAttribute(parser: XmlPullParser): String? =
+        parser.getAttributeValue(NS_XML, "lang")
+            ?: parser.getAttributeValue(null, "xml:lang")
+
+    private fun normalizeLanguageTag(tag: String): String =
+        tag.trim().lowercase(Locale.ROOT).replace('_', '-')
+
+    private fun baseLanguage(normalizedTag: String): String =
+        normalizedTag.substringBefore('-')
+
+    private fun findByLanguage(
+        candidates: List<String>,
+        base: String,
+    ): String? {
+        if (base.isEmpty()) return null
+        return candidates.firstOrNull { it == base }
+            ?: candidates.firstOrNull { it.startsWith("$base-") }
+    }
+
+    private fun selectTranslationLanguage(
+        translationsByLang: LinkedHashMap<String, MutableMap<String, String>>,
+        preferredLocaleTag: String,
+        songLanguageTag: String,
+    ): String? {
+        val candidates = translationsByLang.entries.filter { it.value.isNotEmpty() }.map { it.key }
+        if (candidates.isEmpty()) return null
+
+        val songBase = baseLanguage(normalizeLanguageTag(songLanguageTag))
+        // Avoid duplicating the song's own language when another translation exists
+        val pool =
+            if (songBase.isNotEmpty()) {
+                candidates.filter { baseLanguage(it) != songBase }.ifEmpty { candidates }
+            } else {
+                candidates
+            }
+
+        val normalizedPreferred = normalizeLanguageTag(preferredLocaleTag)
+        val preferredBase = baseLanguage(normalizedPreferred)
+
+        return pool.firstOrNull { it == normalizedPreferred }
+            ?: findByLanguage(pool, preferredBase)
+            ?: findByLanguage(pool, "en")
+            ?: findByLanguage(pool, "es")
+            ?: pool.firstOrNull()
     }
 
     /**
@@ -197,7 +441,7 @@ object TtmlParser {
         }
     }
 
-    private fun parseParagraph(parser: XmlPullParser): TtmlLine? {
+    private fun parseParagraph(parser: XmlPullParser): ParsedLine? {
         val beginAttr = parser.getAttributeValue(null, "begin")
         val endAttr = parser.getAttributeValue(null, "end")
 
@@ -214,8 +458,13 @@ object TtmlParser {
         }
 
         // Capturar el agente (artista) de la línea
-        val agent = parser.getAttributeValue("http://www.w3.org/ns/ttml#metadata", "agent")
+        val agent = parser.getAttributeValue(NS_TTM, "agent")
         val alignment = alignmentFromAgent(agent)
+        val itunesKey =
+            (
+                parser.getAttributeValue(NS_ITUNES, "key")
+                    ?: parser.getAttributeValue(NS_ITUNES_EXT, "key")
+            )?.trim()?.ifEmpty { null }
 
         val timeMs = parseTime(beginAttr)
         val endMs = parseTime(endAttr)
@@ -223,6 +472,7 @@ object TtmlParser {
 
         val syllabus = mutableListOf<TtmlSyllable>()
         val textBuilder = StringBuilder()
+        var inlineTranslationText: String? = null
         var insideParenthesis = false
         var previousContinuesWord = false
 
@@ -233,12 +483,23 @@ object TtmlParser {
                 XmlPullParser.START_TAG -> {
                     when (parser.name) {
                         "span" -> {
-                            // Verificar si este span es un wrapper de background (ttm:role="x-bg")
-                            val ttmRole = parser.getAttributeValue("http://www.w3.org/ns/ttml#metadata", "role")
-                            val isBgWrapper = ttmRole == "x-bg"
+                            val ttmRole = parser.getAttributeValue(NS_TTM, "role")
+                            if (ttmRole == "x-translation") {
+                                val inlineTranslation = readElementText(parser)
+                                if (inlineTranslation.isNotEmpty()) {
+                                    inlineTranslationText =
+                                        if (inlineTranslationText == null) {
+                                            inlineTranslation
+                                        } else {
+                                            "$inlineTranslationText $inlineTranslation"
+                                        }
+                                }
+                            } else {
+                                // Verificar si este span es un wrapper de background (ttm:role="x-bg")
+                                val isBgWrapper = ttmRole == "x-bg"
 
-                            // Parsear los spans internos con el flag de background
-                            parseSpanWithChildren(parser, isBgWrapper).forEach { syllable ->
+                                // Parsear los spans internos con el flag de background
+                                parseSpanWithChildren(parser, isBgWrapper).forEach { syllable ->
                                 if (syllable != null) {
                                     // Detectar apertura de paréntesis para líneas sin wrapper
                                     if (syllable.text.startsWith("(")) {
@@ -325,6 +586,7 @@ object TtmlParser {
                                     }
                                 }
                             }
+                            }
                         }
 
                         else -> {
@@ -373,13 +635,18 @@ object TtmlParser {
             return null
         }
 
-        return TtmlLine(
-            timeMs = timeMs,
-            durationMs = durationMs,
-            text = lineText,
-            syllabus = syllabusWithSustain,
-            agent = agent,
-            alignment = alignment,
+        return ParsedLine(
+            line =
+                TtmlLine(
+                    timeMs = timeMs,
+                    durationMs = durationMs,
+                    text = lineText,
+                    syllabus = syllabusWithSustain,
+                    agent = agent,
+                    alignment = alignment,
+                ),
+            itunesKey = itunesKey,
+            inlineTranslation = inlineTranslationText,
         )
     }
 

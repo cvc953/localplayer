@@ -9,9 +9,10 @@ import com.cvc953.localplayer.model.TtmlSyllable
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.util.Locale
 
 object TtmlCache {
-    private const val CACHE_SCHEMA_VERSION = 6 // Incremented for chronological line ordering
+    private const val CACHE_SCHEMA_VERSION = 7 // Incremented for TTML translations and locale-aware cache key
 
     private fun cacheDir(context: Context): File {
         val dir = File(context.cacheDir, "ttml_cache")
@@ -144,8 +145,10 @@ object TtmlCache {
     fun keyForFile(
         path: String,
         lastModified: Long,
+        localeTag: String = Locale.getDefault().toLanguageTag(),
     ): String {
-        val input = "$CACHE_SCHEMA_VERSION|$path|$lastModified"
+        val normalizedLocale = localeTag.trim().lowercase(Locale.ROOT).replace('_', '-')
+        val input = "$CACHE_SCHEMA_VERSION|$normalizedLocale|$path|$lastModified"
         return input.hashCode().toString() + ".json"
     }
 }
