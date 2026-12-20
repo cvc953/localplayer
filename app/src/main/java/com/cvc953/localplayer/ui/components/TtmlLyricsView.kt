@@ -10,7 +10,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -19,7 +18,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.LongState
@@ -32,11 +30,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import com.cvc953.localplayer.model.TtmlAlignment
 import com.cvc953.localplayer.model.TtmlLine
 import com.cvc953.localplayer.ui.LoadingDotsAnimation
 import com.cvc953.localplayer.ui.LyricLine
@@ -196,23 +190,6 @@ fun TtmlLyricsView(
                     label = "itemAlpha_$index",
                 )
 
-                val isActive = index == currentIndex
-                val horizontalColumnAlignment =
-                    when (line.alignment) {
-                        TtmlAlignment.LEFT -> Alignment.Start
-                        TtmlAlignment.RIGHT -> Alignment.End
-                    }
-                val translationTextAlign =
-                    when (line.alignment) {
-                        TtmlAlignment.LEFT -> TextAlign.Left
-                        TtmlAlignment.RIGHT -> TextAlign.Right
-                    }
-                val translationContentAlignment =
-                    when (line.alignment) {
-                        TtmlAlignment.LEFT -> Alignment.TopStart
-                        TtmlAlignment.RIGHT -> Alignment.TopEnd
-                    }
-
                 Box(
                     modifier =
                         Modifier.Companion
@@ -220,58 +197,27 @@ fun TtmlLyricsView(
                             .graphicsLayer { alpha = itemAlpha }
                             .clickable { onLineClick(line.timeMs) },
                 ) {
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalAlignment = horizontalColumnAlignment,
-                    ) {
-                        if (line.syllabus.isNotEmpty()) {
-                            WordByWordLine(
-                                syllables = line.syllabus,
-                                positionState = positionState,
-                                isActive = isActive,
-                                baseColor = inactiveLyricColor,
-                                activeColor = activeLyricColor,
-                                horizontalAlignment = line.alignment,
-                                maxWidthFraction = maxWidthFraction,
-                                modifier = Modifier.Companion.fillMaxWidth(),
-                            )
-                        } else {
-                            LyricLine(
-                                text = line.text,
-                                active = isActive,
-                                activeColor = activeLyricColor,
-                                inactiveColor = inactiveLyricColor,
-                                horizontalAlignment = line.alignment,
-                                maxWidthFraction = maxWidthFraction,
-                                modifier = Modifier.Companion.fillMaxWidth(),
-                            )
-                        }
-
-                        val translation = line.translation
-                        if (!translation.isNullOrBlank()) {
-                            Box(
-                                modifier =
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .padding(start = 24.dp, end = 24.dp, top = 4.dp),
-                                contentAlignment = translationContentAlignment,
-                            ) {
-                                Text(
-                                    text = translation,
-                                    color =
-                                        if (isActive) {
-                                            activeLyricColor.copy(alpha = 0.72f)
-                                        } else {
-                                            inactiveLyricColor.copy(alpha = 0.7f)
-                                        },
-                                    fontSize = 16.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    lineHeight = 22.sp,
-                                    textAlign = translationTextAlign,
-                                    modifier = Modifier.fillMaxWidth(maxWidthFraction),
-                                )
-                            }
-                        }
+                    if (line.syllabus.isNotEmpty()) {
+                        WordByWordLine(
+                            syllables = line.syllabus,
+                            positionState = positionState,
+                            isActive = index == currentIndex,
+                            baseColor = inactiveLyricColor,
+                            activeColor = activeLyricColor,
+                            horizontalAlignment = line.alignment,
+                            maxWidthFraction = maxWidthFraction,
+                            modifier = Modifier.Companion.fillMaxWidth(),
+                        )
+                    } else {
+                        LyricLine(
+                            text = line.text,
+                            active = index == currentIndex,
+                            activeColor = activeLyricColor,
+                            inactiveColor = inactiveLyricColor,
+                            horizontalAlignment = line.alignment,
+                            maxWidthFraction = maxWidthFraction,
+                            modifier = Modifier.Companion.fillMaxWidth(),
+                        )
                     }
                 }
 
