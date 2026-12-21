@@ -70,6 +70,7 @@ object TtmlParser {
         val metadata = TtmlMetadata()
         val parsedLines = mutableListOf<ParsedLine>()
         val translationsByLang = LinkedHashMap<String, MutableMap<String, String>>()
+        val transliterationsByLang = LinkedHashMap<String, MutableMap<String, String>>()
         var timingMode = "Word"
         var rootLanguage = ""
 
@@ -85,7 +86,7 @@ object TtmlParser {
                         }
 
                         "head" -> {
-                            parseHead(parser, metadata, translationsByLang)
+                            parseHead(parser, metadata, translationsByLang, transliterationsByLang)
                         }
 
                         "div" -> {
@@ -109,6 +110,14 @@ object TtmlParser {
                 songLanguageTag = metadata.language,
             )?.let { translationsByLang[it] }
 
+        // Transliteración (romanización): preferir el idioma base de la canción
+        // (ko → ko-Latn) y, si no hay coincidencia, el primero disponible.
+        val selectedTransliterations =
+            selectTransliterationLanguage(
+                transliterationsByLang = transliterationsByLang,
+                songLanguageTag = metadata.language,
+            )?.let { transliterationsByLang[it] }
+
         val lines =
             parsedLines.map { parsed ->
                 val translationKey = parsed.itunesKey ?: parsed.lrcKey
@@ -118,10 +127,17 @@ object TtmlParser {
                         ?.trim()
                         ?.ifEmpty { null }
                         ?: parsed.inlineTranslation
-                if (translation != null) {
-                    parsed.line.copy(translation = translation)
-                } else {
-                    parsed.line
+                val transliteration =
+                    translationKey
+                        ?.let { key -> selectedTransliterations?.get(key) }
+                        ?.trim()
+                        ?.ifEmpty { null }
+                when {
+                    translation != null && transliteration != null ->
+                        parsed.line.copy(translation = translation, transliteration = transliteration)
+                    translation != null -> parsed.line.copy(translation = translation)
+                    transliteration != null -> parsed.line.copy(transliteration = transliteration)
+                    else -> parsed.line
                 }
             }
 
@@ -192,10 +208,11 @@ object TtmlParser {
         parser: XmlPullParser,
         metadata: TtmlMetadata,
         translationsByLang: LinkedHashMap<String, MutableMap<String, String>>,
+        transliterationsByLang: LinkedHashMap<String, MutableMap<String, String>>,
     ) {
         while (parser.next() != XmlPullParser.END_DOCUMENT) {
             if (parser.eventType == XmlPullParser.START_TAG && parser.name == "metadata") {
-                parseMetadata(parser, metadata, translationsByLang)
+                parseMetadata(parser, metadata, translationsByLang, transliterationsByLang)
             } else if (parser.eventType == XmlPullParser.END_TAG && parser.name == "head") {
                 return
             }
@@ -213,6 +230,7 @@ object TtmlParser {
         parser: XmlPullParser,
         metadata: TtmlMetadata,
         translationsByLang: LinkedHashMap<String, MutableMap<String, String>>,
+        transliterationsByLang: LinkedHashMap<String, MutableMap<String, String>>,
     ) {
         var depth = 1
         while (depth > 0) {
@@ -227,7 +245,7 @@ object TtmlParser {
                         "source" -> if (parser.namespace == NS_TTM) metadata.source = parser.nextText().trim() else depth++
                         "songwriters" -> parseSongwriters(parser, metadata)
                         "iTunesMetadata" -> parseITunesMetadata(parser, metadata, translationsByLang)
-                        "sourceMetadata" -> parseSourceMetadata(parser, translationsByLang)
+                        "sourceMetadata" -> parseSourceMetadata(parser, translationsByLang, transliterationsByLang)
                         else -> depth++
                     }
                 }
@@ -267,13 +285,14 @@ object TtmlParser {
 
     /**
      * Parses <sourceMetadata> from the LRC namespace, extracting
-     * <translations> and <translation> elements with xml:lang attributes.
-     * This handles Apple Music-style TTML where translations are in
-     * <sourceMetadata xmlns="http://lrc.red/lyric-ttml-internal">
+     * <translations> and <transliteration> elements with xml:lang attributes.
+     * This handles Apple Music-style TTML where translations and transliterations
+     * are in <sourceMetadata xmlns="http://lrc.red/lyric-ttml-internal">
      */
     private fun parseSourceMetadata(
         parser: XmlPullParser,
         translationsByLang: LinkedHashMap<String, MutableMap<String, String>>,
+        transliterationsByLang: LinkedHashMap<String, MutableMap<String, String>>,
     ) {
         var depth = 1
         while (depth > 0) {
@@ -282,6 +301,7 @@ object TtmlParser {
                 XmlPullParser.START_TAG -> {
                     when (parser.name) {
                         "translations" -> parseTranslations(parser, translationsByLang)
+                        "transliterations" -> parseTransliterations(parser, transliterationsByLang)
                         else -> depth++
                     }
                 }
@@ -299,15 +319,39 @@ object TtmlParser {
         parser: XmlPullParser,
         translationsByLang: LinkedHashMap<String, MutableMap<String, String>>,
     ) {
+        parseLangEntryBlock(parser, translationsByLang, "translation")
+    }
+
+    /**
+     * Bloque <transliterations> de <sourceMetadata>: misma estructura que
+     * <translations>, pero con entradas <transliteration xml:lang="ko-Latn">
+     * cuyo <text for="..."> trae el texto romanizado dentro de <span> anidados.
+     */
+    private fun parseTransliterations(
+        parser: XmlPullParser,
+        transliterationsByLang: LinkedHashMap<String, MutableMap<String, String>>,
+    ) {
+        parseLangEntryBlock(parser, transliterationsByLang, "transliteration")
+    }
+
+    /**
+     * Recorre un bloque <translations>/<transliterations> y, por cada entrada
+     * con xml:lang, agrupa sus <text for="..."> en el mapa por idioma.
+     */
+    private fun parseLangEntryBlock(
+        parser: XmlPullParser,
+        byLang: LinkedHashMap<String, MutableMap<String, String>>,
+        entryTag: String,
+    ) {
         var depth = 1
         while (depth > 0) {
             when (parser.next()) {
                 XmlPullParser.END_DOCUMENT -> return
                 XmlPullParser.START_TAG -> {
-                    if (parser.name == "translation") {
+                    if (parser.name == entryTag) {
                         val langKey = getXmlLangAttribute(parser)?.let(::normalizeLanguageTag).orEmpty()
                         if (langKey.isNotEmpty()) {
-                            val entries = translationsByLang.getOrPut(langKey) { linkedMapOf() }
+                            val entries = byLang.getOrPut(langKey) { linkedMapOf() }
                             parseTranslationEntries(parser, entries)
                         } else {
                             skipElement(parser)
@@ -450,6 +494,25 @@ object TtmlParser {
             ?: findByLanguage(pool, "en")
             ?: findByLanguage(pool, "es")
             ?: pool.firstOrNull()
+    }
+
+    /**
+     * Selecciona el idioma de transliteración: prefiere el cuyo idioma base
+     * coincida con el de la canción (ko → ko-Latn) y, si no hay coincidencia,
+     * el primero disponible en el documento.
+     */
+    private fun selectTransliterationLanguage(
+        transliterationsByLang: LinkedHashMap<String, MutableMap<String, String>>,
+        songLanguageTag: String,
+    ): String? {
+        val candidates = transliterationsByLang.entries.filter { it.value.isNotEmpty() }.map { it.key }
+        if (candidates.isEmpty()) return null
+
+        val songBase = baseLanguage(normalizeLanguageTag(songLanguageTag))
+        if (songBase.isNotEmpty()) {
+            candidates.firstOrNull { baseLanguage(it) == songBase }?.let { return it }
+        }
+        return candidates.firstOrNull()
     }
 
     /**

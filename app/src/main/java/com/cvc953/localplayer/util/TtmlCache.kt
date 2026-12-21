@@ -12,7 +12,7 @@ import java.io.File
 import java.util.Locale
 
 object TtmlCache {
-    private const val CACHE_SCHEMA_VERSION = 7 // Incremented for TTML translations and locale-aware cache key
+    private const val CACHE_SCHEMA_VERSION = 8 // Incrementado por traducciones, transliteraciones (salida del parser) y clave de caché por locale
 
     private fun cacheDir(context: Context): File {
         val dir = File(context.cacheDir, "ttml_cache")

@@ -247,6 +247,33 @@ fun TtmlLyricsView(
                             )
                         }
 
+                        // Transliteración (romanización): entre el original y la traducción
+                        val transliteration = line.transliteration
+                        if (!transliteration.isNullOrBlank()) {
+                            Box(
+                                modifier =
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .padding(start = 24.dp, end = 24.dp, top = 4.dp),
+                                contentAlignment = translationContentAlignment,
+                            ) {
+                                Text(
+                                    text = transliteration,
+                                    color =
+                                        if (isActive) {
+                                            activeLyricColor.copy(alpha = 0.55f)
+                                        } else {
+                                            inactiveLyricColor.copy(alpha = 0.55f)
+                                        },
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Normal,
+                                    lineHeight = 18.sp,
+                                    textAlign = translationTextAlign,
+                                    modifier = Modifier.fillMaxWidth(maxWidthFraction),
+                                )
+                            }
+                        }
+
                         val translation = line.translation
                         if (!translation.isNullOrBlank()) {
                             Box(
