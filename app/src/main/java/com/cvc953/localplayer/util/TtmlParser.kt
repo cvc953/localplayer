@@ -227,6 +227,7 @@ object TtmlParser {
                         "source" -> if (parser.namespace == NS_TTM) metadata.source = parser.nextText().trim() else depth++
                         "songwriters" -> parseSongwriters(parser, metadata)
                         "iTunesMetadata" -> parseITunesMetadata(parser, metadata, translationsByLang)
+                        "sourceMetadata" -> parseSourceMetadata(parser, translationsByLang)
                         else -> depth++
                     }
                 }
@@ -258,6 +259,36 @@ object TtmlParser {
                     }
                 }
                 XmlPullParser.END_TAG -> {
+                    depth--
+                }
+            }
+        }
+    }
+
+    /**
+     * Parses <sourceMetadata> from the LRC namespace, extracting
+     * <translations> and <translation> elements with xml:lang attributes.
+     * This handles Apple Music-style TTML where translations are in
+     * <sourceMetadata xmlns="http://lrc.red/lyric-ttml-internal">
+     */
+    private fun parseSourceMetadata(
+        parser: XmlPullParser,
+        translationsByLang: LinkedHashMap<String, MutableMap<String, String>>,
+    ) {
+        var depth = 1
+        while (depth > 0) {
+            when (parser.next()) {
+                XmlPullParser.END_DOCUMENT -> return
+                XmlPullParser.START_TAG -> {
+                    when (parser.name) {
+                        "translations" -> parseTranslations(parser, translationsByLang)
+                        else -> depth++
+                    }
+                }
+                XmlPullParser.END_TAG -> {
+                    if (parser.name == "sourceMetadata") {
+                        return
+                    }
                     depth--
                 }
             }
