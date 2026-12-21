@@ -247,9 +247,25 @@ fun TtmlLyricsView(
                             )
                         }
 
-                        // Transliteración (romanización): entre el original y la traducción
+                        // Transliteración (romanización): entre el original y la traducción.
+                        // Si el <text> traía spans begin/end se muestra sincronizada
+                        // palabra por palabra; si no, se mantiene el Text estático.
                         val transliteration = line.transliteration
-                        if (!transliteration.isNullOrBlank()) {
+                        val transliterationSyllabus = line.transliterationSyllabus
+                        if (transliterationSyllabus.isNotEmpty()) {
+                            // Mismo positionState que el original: el resaltado de
+                            // ambas líneas (original y pronunciación) viaja junto.
+                            WordByWordLine(
+                                syllables = transliterationSyllabus,
+                                positionState = positionState,
+                                isActive = isActive,
+                                baseColor = inactiveLyricColor,
+                                activeColor = activeLyricColor,
+                                horizontalAlignment = line.alignment,
+                                maxWidthFraction = maxWidthFraction,
+                                modifier = Modifier.Companion.fillMaxWidth(),
+                            )
+                        } else if (!transliteration.isNullOrBlank()) {
                             Box(
                                 modifier =
                                     Modifier

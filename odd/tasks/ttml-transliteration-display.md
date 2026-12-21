@@ -25,6 +25,9 @@ Show the romanization (pronunciation) line between the original lyric and its tr
 - [x] T2 (delegated): render transliteration line between original and translation in `TtmlLyricsView`.
 - [x] T3 (delegated): `CACHE_SCHEMA_VERSION` 7→8 in `TtmlCache.kt:15` + cache round-trip test for `transliteration`.
 - [x] T4: verification — `./gradlew testDebugUnitTest` (76 tests, 0 failures) + `./gradlew :app:compileDebugKotlin` green; parent spot check reproduced green.
+- [x] T5 (delegated): word-by-word synchronized pronunciation — parse transliteration `<span begin/end>` timing into `TtmlLine.transliterationSyllabus: List<TtmlSyllable>` (new model field, default empty; x-bg wrapper → `isBackground`; whitespace-only text nodes between spans ignored, mirroring original-line syllabus semantics).
+- [x] T6 (delegated): render — when `transliterationSyllabus` non-empty, second `WordByWordLine` (same `positionState` as original → sync) in place of the static transliteration `Text`; static text stays as fallback for untimed files. Translation block unchanged (stays static).
+- [x] T7 (delegated): `CACHE_SCHEMA_VERSION` 8→9 (output changed again — rule: any parse-output change bumps schema) + cache round-trip for `transliterationSyllabus` + parser tests with timed spans (incl. x-bg background syllable).
 
 ## Acceptance criteria
 - Parsing the reference file yields non-null `transliteration` on keyed lines (romanized text, spaces preserved).
@@ -40,12 +43,16 @@ Show the romanization (pronunciation) line between the original lyric and its tr
 - 2026-12-21: parent spot check `./gradlew testDebugUnitTest` → BUILD SUCCESSFUL (consistent with writer run).
 - 2026-12-21: work-unit commit `3c64306` `feat(ttml): display transliteration and bump cache schema` (5 files, +291/−13) on `chore/release-1.1.7`.
 - 2026-12-21: native assess `--base-ref f7aedb7 --committed-only` → risk `medium`, `review_due=false`, `review_due_reason=under_budget` (304 < ~400). No review ceremony at this commit; stays pending in slice if it grows.
+- 2026-12-21: T5–T7 delegated and completed by writer: `TtmlLine.transliterationSyllabus` (additive, default empty); parser captures timed `<span begin/end>` inside transliteration `<text>` (x-bg wrapper → `isBackground`, whitespace between spans ignored, untimed spans skipped — string fallback unchanged); `TtmlLyricsView` renders a second `WordByWordLine` with the same `positionState` when the syllabus is non-empty; `CACHE_SCHEMA_VERSION` 8→9 + `transliterationSyllabus` JSON read/write. Tests RED→GREEN (RED: `testTransliterationTimedSpansProduceSyllabusWithBackground` failed `expected:<6> but was:<0>`, `testTtmlCacheRoundTripPreservesTransliterationSyllabus` failed `expected:<4> but was:<0>`; then GREEN: 19 TtmlParserTest tests, 0 failures).
 
 ## Verification evidence
 - `./gradlew testDebugUnitTest`: BUILD SUCCESSFUL (TtmlParserTest: 16 tests, 0 failures — includes `testSourceMetadataTransliterationsMappedByKeyWithNestedSpans`, `testTransliterationPrefersSongBaseLanguageOverFirstAvailable`, `testTtmlCacheRoundTripPreservesTransliteration`); suite total 76 tests, 0 failures.
 - `./gradlew :app:compileDebugKotlin`: BUILD SUCCESSFUL
 - Temp check against `/home/christian/Descargas/Red Velvet - Cosmic.ttml` (test added, run, then removed): L1 @8040ms → transliteration `oe ttan byeol geu Funny story (It's electric)`, translation `Isolated star, that funny story (It's electric)` ✓
 - Native review: assess medium / `under_budget` (no review due at `3c64306`).
+- T5–T7 (2026-12-21): `./gradlew testDebugUnitTest` → BUILD SUCCESSFUL (suite 79 tests, 0 failures — incl. `testTransliterationTimedSpansProduceSyllabusWithBackground`, `testTransliterationWithoutTimedSpansLeavesSyllabusEmpty`, `testTtmlCacheRoundTripPreservesTransliterationSyllabus`).
+- T5–T7 (2026-12-21): `./gradlew :app:compileDebugKotlin` → BUILD SUCCESSFUL.
+- T5–T7 (2026-12-21): temp probe against `/home/christian/Descargas/Red Velvet - Cosmic.ttml` (test added, run, then removed): L1 transliterationSyllabus size=8, first syllable `oe ttan ` @8040ms/560ms, x-bg syllables `(It's ` @11230 and `electric) ` @11430 with `isBackground=true` ✓
 
 ## Next step
 - User: install build `3c64306` (schema 8 → fresh parse → three lines) and confirm on device; decide push/PR and stale-clone branch cleanup.

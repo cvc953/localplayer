@@ -71,6 +71,8 @@ object TtmlParser {
         val parsedLines = mutableListOf<ParsedLine>()
         val translationsByLang = LinkedHashMap<String, MutableMap<String, String>>()
         val transliterationsByLang = LinkedHashMap<String, MutableMap<String, String>>()
+        // Sílabas temporizadas de cada <text> de transliteración, por idioma y key
+        val transliterationSyllabusByLang = LinkedHashMap<String, MutableMap<String, List<TtmlSyllable>>>()
         var timingMode = "Word"
         var rootLanguage = ""
 
@@ -86,7 +88,7 @@ object TtmlParser {
                         }
 
                         "head" -> {
-                            parseHead(parser, metadata, translationsByLang, transliterationsByLang)
+                            parseHead(parser, metadata, translationsByLang, transliterationsByLang, transliterationSyllabusByLang)
                         }
 
                         "div" -> {
@@ -112,11 +114,14 @@ object TtmlParser {
 
         // Transliteración (romanización): preferir el idioma base de la canción
         // (ko → ko-Latn) y, si no hay coincidencia, el primero disponible.
-        val selectedTransliterations =
+        val selectedTransliterationLang =
             selectTransliterationLanguage(
                 transliterationsByLang = transliterationsByLang,
                 songLanguageTag = metadata.language,
-            )?.let { transliterationsByLang[it] }
+            )
+        val selectedTransliterations = selectedTransliterationLang?.let { transliterationsByLang[it] }
+        // Sílabas temporizadas del mismo idioma seleccionado (misma key por línea)
+        val selectedTransliterationSyllabus = selectedTransliterationLang?.let { transliterationSyllabusByLang[it] }
 
         val lines =
             parsedLines.map { parsed ->
@@ -132,11 +137,23 @@ object TtmlParser {
                         ?.let { key -> selectedTransliterations?.get(key) }
                         ?.trim()
                         ?.ifEmpty { null }
+                // Pronunciación sincronizada: mismos tiempos que los spans del <text>
+                val transliterationSyllabus =
+                    translationKey
+                        ?.let { key -> selectedTransliterationSyllabus?.get(key) }
+                        ?: emptyList()
                 when {
                     translation != null && transliteration != null ->
-                        parsed.line.copy(translation = translation, transliteration = transliteration)
-                    translation != null -> parsed.line.copy(translation = translation)
-                    transliteration != null -> parsed.line.copy(transliteration = transliteration)
+                        parsed.line.copy(
+                            translation = translation,
+                            transliteration = transliteration,
+                            transliterationSyllabus = transliterationSyllabus,
+                        )
+
+                    translation != null ->
+                        parsed.line.copy(translation = translation, transliterationSyllabus = transliterationSyllabus)
+                    transliteration != null ->
+                        parsed.line.copy(transliteration = transliteration, transliterationSyllabus = transliterationSyllabus)
                     else -> parsed.line
                 }
             }
@@ -209,10 +226,11 @@ object TtmlParser {
         metadata: TtmlMetadata,
         translationsByLang: LinkedHashMap<String, MutableMap<String, String>>,
         transliterationsByLang: LinkedHashMap<String, MutableMap<String, String>>,
+        transliterationSyllabusByLang: LinkedHashMap<String, MutableMap<String, List<TtmlSyllable>>>,
     ) {
         while (parser.next() != XmlPullParser.END_DOCUMENT) {
             if (parser.eventType == XmlPullParser.START_TAG && parser.name == "metadata") {
-                parseMetadata(parser, metadata, translationsByLang, transliterationsByLang)
+                parseMetadata(parser, metadata, translationsByLang, transliterationsByLang, transliterationSyllabusByLang)
             } else if (parser.eventType == XmlPullParser.END_TAG && parser.name == "head") {
                 return
             }
@@ -231,6 +249,7 @@ object TtmlParser {
         metadata: TtmlMetadata,
         translationsByLang: LinkedHashMap<String, MutableMap<String, String>>,
         transliterationsByLang: LinkedHashMap<String, MutableMap<String, String>>,
+        transliterationSyllabusByLang: LinkedHashMap<String, MutableMap<String, List<TtmlSyllable>>>,
     ) {
         var depth = 1
         while (depth > 0) {
@@ -245,7 +264,14 @@ object TtmlParser {
                         "source" -> if (parser.namespace == NS_TTM) metadata.source = parser.nextText().trim() else depth++
                         "songwriters" -> parseSongwriters(parser, metadata)
                         "iTunesMetadata" -> parseITunesMetadata(parser, metadata, translationsByLang)
-                        "sourceMetadata" -> parseSourceMetadata(parser, translationsByLang, transliterationsByLang)
+                        "sourceMetadata" ->
+                            parseSourceMetadata(
+                                parser,
+                                translationsByLang,
+                                transliterationsByLang,
+                                transliterationSyllabusByLang,
+                            )
+
                         else -> depth++
                     }
                 }
@@ -293,6 +319,7 @@ object TtmlParser {
         parser: XmlPullParser,
         translationsByLang: LinkedHashMap<String, MutableMap<String, String>>,
         transliterationsByLang: LinkedHashMap<String, MutableMap<String, String>>,
+        transliterationSyllabusByLang: LinkedHashMap<String, MutableMap<String, List<TtmlSyllable>>>,
     ) {
         var depth = 1
         while (depth > 0) {
@@ -301,7 +328,13 @@ object TtmlParser {
                 XmlPullParser.START_TAG -> {
                     when (parser.name) {
                         "translations" -> parseTranslations(parser, translationsByLang)
-                        "transliterations" -> parseTransliterations(parser, transliterationsByLang)
+                        "transliterations" ->
+                            parseTransliterations(
+                                parser,
+                                transliterationsByLang,
+                                transliterationSyllabusByLang,
+                            )
+
                         else -> depth++
                     }
                 }
@@ -326,22 +359,27 @@ object TtmlParser {
      * Bloque <transliterations> de <sourceMetadata>: misma estructura que
      * <translations>, pero con entradas <transliteration xml:lang="ko-Latn">
      * cuyo <text for="..."> trae el texto romanizado dentro de <span> anidados.
+     * Además se capturan los <span begin/end> como sílabas temporizadas.
      */
     private fun parseTransliterations(
         parser: XmlPullParser,
         transliterationsByLang: LinkedHashMap<String, MutableMap<String, String>>,
+        transliterationSyllabusByLang: LinkedHashMap<String, MutableMap<String, List<TtmlSyllable>>>,
     ) {
-        parseLangEntryBlock(parser, transliterationsByLang, "transliteration")
+        parseLangEntryBlock(parser, transliterationsByLang, "transliteration", transliterationSyllabusByLang)
     }
 
     /**
      * Recorre un bloque <translations>/<transliterations> y, por cada entrada
      * con xml:lang, agrupa sus <text for="..."> en el mapa por idioma.
+     * [syllabusByLang] (solo transliteraciones) recoge, por la misma key, la
+     * lista de sílabas temporizadas del <text>.
      */
     private fun parseLangEntryBlock(
         parser: XmlPullParser,
         byLang: LinkedHashMap<String, MutableMap<String, String>>,
         entryTag: String,
+        syllabusByLang: LinkedHashMap<String, MutableMap<String, List<TtmlSyllable>>>? = null,
     ) {
         var depth = 1
         while (depth > 0) {
@@ -352,7 +390,8 @@ object TtmlParser {
                         val langKey = getXmlLangAttribute(parser)?.let(::normalizeLanguageTag).orEmpty()
                         if (langKey.isNotEmpty()) {
                             val entries = byLang.getOrPut(langKey) { linkedMapOf() }
-                            parseTranslationEntries(parser, entries)
+                            val syllabusEntries = syllabusByLang?.getOrPut(langKey) { linkedMapOf() }
+                            parseTranslationEntries(parser, entries, syllabusEntries)
                         } else {
                             skipElement(parser)
                         }
@@ -370,6 +409,7 @@ object TtmlParser {
     private fun parseTranslationEntries(
         parser: XmlPullParser,
         entries: MutableMap<String, String>,
+        syllabusEntries: MutableMap<String, List<TtmlSyllable>>? = null,
     ) {
         var depth = 1
         while (depth > 0) {
@@ -378,9 +418,14 @@ object TtmlParser {
                 XmlPullParser.START_TAG -> {
                     if (parser.name == "text") {
                         val forKey = parser.getAttributeValue(null, "for")?.trim().orEmpty()
-                        val text = readElementText(parser)
+                        val (text, syllabus) = readElementTextWithSyllabus(parser)
                         if (forKey.isNotEmpty() && text.isNotEmpty()) {
                             entries[forKey] = text
+                            // Solo los <text> con spans begin/end aportan sílabas;
+                            // el resto (fallback estático) deja la lista vacía.
+                            if (syllabusEntries != null && syllabus.isNotEmpty()) {
+                                syllabusEntries[forKey] = syllabus
+                            }
                         }
                     } else {
                         depth++
@@ -394,12 +439,29 @@ object TtmlParser {
     }
 
     /**
-     * Reads text content across nested elements (e.g. <span ttm:role="x-bg">)
-     * using explicit depth tracking instead of XmlPullParser.nextText().
+     * Marco de un <span> durante la lectura de un <text>: acumula su texto
+     * interno y conserva begin/end para emitir la sílaba al cerrar.
      */
-    private fun readElementText(parser: XmlPullParser): String {
+    private class SpanFrame(
+        val timeMs: Long?,
+        val endMs: Long?,
+        val isBackground: Boolean,
+        val text: StringBuilder = StringBuilder(),
+    )
+
+    /**
+     * Lee el texto de un elemento anidado (depth-aware) y, de paso, captura la
+     * estructura de <span begin/end> como sílabas temporizadas:
+     *  - Un <span ttm:role="x-bg"> marca sus spans internos como background.
+     *  - Los nodos de texto (solo whitespace) entre spans se ignoran.
+     *  - Los spans sin begin/end no generan sílaba (su texto sí va al string).
+     * Devuelve (texto colapsado, sílabas).
+     */
+    private fun readElementTextWithSyllabus(parser: XmlPullParser): Pair<String, List<TtmlSyllable>> {
         val builder = StringBuilder()
         val bgSpanDepths = mutableListOf<Int>()
+        val spanStack = ArrayDeque<SpanFrame>()
+        val syllabus = mutableListOf<TtmlSyllable>()
         var depth = 1
 
         while (depth > 0) {
@@ -411,20 +473,54 @@ object TtmlParser {
                         if (builder.isNotEmpty() && !builder.last().isWhitespace()) {
                             builder.append(' ')
                         }
-                    } else if (parser.name == "span" && parser.getAttributeValue(NS_TTM, "role") == "x-bg") {
-                        if (builder.isNotEmpty() && !builder.last().isWhitespace()) {
-                            builder.append(' ')
+                    } else if (parser.name == "span") {
+                        val isBgWrapper = parser.getAttributeValue(NS_TTM, "role") == "x-bg"
+                        val beginAttr = parser.getAttributeValue(null, "begin")
+                        val endAttr = parser.getAttributeValue(null, "end")
+                        spanStack.addLast(
+                            SpanFrame(
+                                timeMs = beginAttr?.let(::parseTime),
+                                endMs = endAttr?.let(::parseTime),
+                                // Los spans dentro de un wrapper x-bg heredan el fondo
+                                isBackground = isBgWrapper || spanStack.lastOrNull()?.isBackground == true,
+                            ),
+                        )
+                        if (isBgWrapper) {
+                            if (builder.isNotEmpty() && !builder.last().isWhitespace()) {
+                                builder.append(' ')
+                            }
+                            bgSpanDepths.add(depth)
                         }
-                        bgSpanDepths.add(depth)
                     }
                 }
                 XmlPullParser.TEXT -> {
                     val text = parser.text
                     if (!text.isNullOrEmpty()) {
                         builder.append(text)
+                        // El texto solo entra en la sílaba si está dentro de un span
+                        spanStack.lastOrNull()?.text?.append(text)
                     }
                 }
                 XmlPullParser.END_TAG -> {
+                    if (parser.name == "span") {
+                        val frame = spanStack.removeLastOrNull()
+                        val beginMs = frame?.timeMs
+                        val endMs = frame?.endMs
+                        if (frame != null && beginMs != null && endMs != null) {
+                            val spanText = frame.text.toString()
+                            // Whitespace puro no es sílaba (se ignora, como en la línea original)
+                            if (spanText.isNotBlank()) {
+                                syllabus.add(
+                                    TtmlSyllable(
+                                        text = spanText,
+                                        timeMs = beginMs,
+                                        durationMs = endMs - beginMs,
+                                        isBackground = frame.isBackground,
+                                    ),
+                                )
+                            }
+                        }
+                    }
                     if (bgSpanDepths.lastOrNull() == depth) {
                         bgSpanDepths.removeAt(bgSpanDepths.lastIndex)
                         if (builder.isNotEmpty() && !builder.last().isWhitespace()) {
@@ -436,8 +532,14 @@ object TtmlParser {
             }
         }
 
-        return builder.toString().replace(Regex("\\s+"), " ").trim()
+        return builder.toString().replace(Regex("\\s+"), " ").trim() to syllabus
     }
+
+    /**
+     * Reads text content across nested elements (e.g. <span ttm:role="x-bg">)
+     * using explicit depth tracking instead of XmlPullParser.nextText().
+     */
+    private fun readElementText(parser: XmlPullParser): String = readElementTextWithSyllabus(parser).first
 
     private fun skipElement(parser: XmlPullParser) {
         var depth = 1

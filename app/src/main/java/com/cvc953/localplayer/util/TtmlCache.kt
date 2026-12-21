@@ -12,7 +12,7 @@ import java.io.File
 import java.util.Locale
 
 object TtmlCache {
-    private const val CACHE_SCHEMA_VERSION = 8 // Incrementado por traducciones, transliteraciones (salida del parser) y clave de caché por locale
+    private const val CACHE_SCHEMA_VERSION = 9 // Incrementado por traducciones, transliteraciones y sílabas de transliteración (salida del parser) y clave de caché por locale
 
     private fun cacheDir(context: Context): File {
         val dir = File(context.cacheDir, "ttml_cache")
@@ -62,6 +62,22 @@ object TtmlCache {
                     )
                 }
 
+                val tsylArr = ln.optJSONArray("transliterationSyllabus") ?: JSONArray()
+                val transliterationSyllabus = mutableListOf<TtmlSyllable>()
+                for (j in 0 until tsylArr.length()) {
+                    val s = tsylArr.getJSONObject(j)
+                    transliterationSyllabus.add(
+                        TtmlSyllable(
+                            text = s.optString("text", ""),
+                            timeMs = s.optLong("timeMs", 0L),
+                            durationMs = s.optLong("durationMs", 0L),
+                            isBackground = s.optBoolean("isBackground", false),
+                            continuesWord = s.optBoolean("continuesWord", false),
+                            isSustained = s.optBoolean("isSustained", false),
+                        ),
+                    )
+                }
+
                 val agentStr = ln.optString("agent", "")
                 val agent = agentStr.ifEmpty { null }
                 val alignmentStr = ln.optString("alignment", "LEFT")
@@ -80,6 +96,7 @@ object TtmlCache {
                         syllabus = syllabus,
                         translation = if (ln.has("translation")) ln.optString("translation").ifEmpty { null } else null,
                         transliteration = if (ln.has("transliteration")) ln.optString("transliteration").ifEmpty { null } else null,
+                        transliterationSyllabus = transliterationSyllabus,
                         agent = agent,
                         alignment = alignment,
                     ),
@@ -133,6 +150,20 @@ object TtmlCache {
                     sylArr.put(sObj)
                 }
                 lnObj.put("syllabus", sylArr)
+
+                val tsylArr = JSONArray()
+                ln.transliterationSyllabus.forEach { s ->
+                    val sObj = JSONObject()
+                    sObj.put("text", s.text)
+                    sObj.put("timeMs", s.timeMs)
+                    sObj.put("durationMs", s.durationMs)
+                    sObj.put("isBackground", s.isBackground)
+                    sObj.put("continuesWord", s.continuesWord)
+                    sObj.put("isSustained", s.isSustained)
+                    tsylArr.put(sObj)
+                }
+                lnObj.put("transliterationSyllabus", tsylArr)
+
                 linesArr.put(lnObj)
             }
             root.put("lines", linesArr)

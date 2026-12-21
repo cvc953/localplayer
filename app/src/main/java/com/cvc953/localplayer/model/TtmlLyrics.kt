@@ -52,6 +52,12 @@ data class TtmlLine(
     val translation: String? = null,
     val transliteration: String? = null,
     /**
+     * Sílabas temporizadas de la transliteración (span begin/end), para
+     * mostrar la pronunciación sincronizada palabra por palabra.
+     * Vacío cuando el archivo trae transliteración estática (sin tiempos).
+     */
+    val transliterationSyllabus: List<TtmlSyllable> = emptyList(),
+    /**
      * ID del agente (artista) que canta esta línea.
      * Ej: "v1", "v2", "v3"
      */
