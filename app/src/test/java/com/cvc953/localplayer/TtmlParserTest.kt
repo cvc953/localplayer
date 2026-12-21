@@ -794,4 +794,104 @@ class TtmlParserTest {
         assertEquals(4, loaded!!.lines[0].transliterationSyllabus.size)
         assertEquals(lyrics.lines[0].transliterationSyllabus, loaded.lines[0].transliterationSyllabus)
     }
+
+    @Test
+    fun testRedundantTransliterationEqualToOriginalIsSuppressed() {
+        // Ejemplo real "Thunder!": la transliteración dice exactamente lo mismo
+        // que el original. Aunque difieran en casing y espacios (original
+        // "1!2!3!  THUNDER!" con doble espacio vs transliteración
+        // "1!2!3! thunder!"), la normalización debe igualarlas y descartar
+        // la pronunciación para no mostrar dos veces la misma letra.
+        val ttml =
+            """
+            <?xml version="1.0" encoding="UTF-8"?>
+            <tt xmlns="http://www.w3.org/ns/ttml"
+                xmlns:lrc="http://lrc.red/lyric-ttml-internal"
+                xmlns:ttm="http://www.w3.org/ns/ttml#metadata"
+                xml:lang="en"
+                lrc:timing="Word">
+              <head>
+                <metadata>
+                  <sourceMetadata xmlns="http://lrc.red/lyric-ttml-internal">
+                    <translations>
+                      <translation type="subtitle" xml:lang="es">
+                        <text for="L1">1!2!3! trueno</text>
+                      </translation>
+                    </translations>
+                    <transliterations>
+                      <transliteration automaticallyCreated="true" xml:lang="en-Latn">
+                        <text for="L1"><span begin="00:01.00" end="00:01.50">1!2!3! </span><span begin="00:01.50" end="00:02.00">thunder!</span></text>
+                      </transliteration>
+                    </transliterations>
+                  </sourceMetadata>
+                </metadata>
+              </head>
+              <body>
+                <div>
+                  <p begin="00:01.00" end="00:02.00" lrc:key="L1">
+                    <span begin="00:01.00" end="00:02.00">1!2!3!  THUNDER!</span>
+                  </p>
+                </div>
+              </body>
+            </tt>
+            """.trimIndent()
+
+        val result = TtmlParser.parseTtml(ttml, preferredLocaleTag = "en-US")
+
+        assertEquals(1, result.lines.size)
+        val line = result.lines[0]
+        assertEquals("1!2!3! THUNDER!", line.text)
+        // La traducción no se ve afectada por la supresión
+        assertEquals("1!2!3! trueno", line.translation)
+        // La transliteración idéntica al original se descarta (string y sílabas)
+        assertNull(line.transliteration)
+        assertTrue(line.transliterationSyllabus.isEmpty())
+    }
+
+    @Test
+    fun testDistinctTransliterationKeepsStringAndSyllabus() {
+        // Contador ejemplo: original en japonés vs romanización distinta
+        // ("bari san boku wa bari san") → la pronunciación se conserva
+        // con su string y sus sílabas temporizadas intactos.
+        val ttml =
+            """
+            <?xml version="1.0" encoding="UTF-8"?>
+            <tt xmlns="http://www.w3.org/ns/ttml"
+                xmlns:lrc="http://lrc.red/lyric-ttml-internal"
+                xml:lang="ja"
+                lrc:timing="Word">
+              <head>
+                <metadata>
+                  <sourceMetadata xmlns="http://lrc.red/lyric-ttml-internal">
+                    <transliterations>
+                      <transliteration xml:lang="ja-Latn">
+                        <text for="L1"><span begin="00:01.00" end="00:01.50">bari san </span><span begin="00:01.50" end="00:02.00">boku wa </span><span begin="00:02.00" end="00:02.50">bari san</span></text>
+                      </transliteration>
+                    </transliterations>
+                  </sourceMetadata>
+                </metadata>
+              </head>
+              <body>
+                <div>
+                  <p begin="00:01.00" end="00:02.50" lrc:key="L1">
+                    <span begin="00:01.00" end="00:02.50">バリ3 僕はバリ3</span>
+                  </p>
+                </div>
+              </body>
+            </tt>
+            """.trimIndent()
+
+        val result = TtmlParser.parseTtml(ttml, preferredLocaleTag = "en-US")
+
+        assertEquals(1, result.lines.size)
+        val line = result.lines[0]
+        assertEquals("バリ3 僕はバリ3", line.text)
+        assertEquals("bari san boku wa bari san", line.transliteration)
+
+        val syllabus = line.transliterationSyllabus
+        assertEquals(3, syllabus.size)
+        assertEquals("bari san ", syllabus[0].text)
+        assertEquals(1000L, syllabus[0].timeMs)
+        assertEquals(500L, syllabus[0].durationMs)
+    }
 }

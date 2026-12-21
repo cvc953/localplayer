@@ -12,6 +12,8 @@ y este proyecto adhiere a [Semantic Versioning](https://semver.org/lang/es/).
 ### Añadido
 
 - 🎵 La barra de progreso serpenteante ahora tiene un indicador circular en la posición actual, y tocarla o arrastrarla cae exactamente donde marcás el dedo
+- 🌐 Las letras TTML muestran la traducción debajo de la línea original, leída de las traducciones incrustadas en el propio archivo (estilo Apple Music)
+- 🔤 La pronunciación (romanización) de letras en otro alfabeto aparece sincronizada palabra por palabra como una línea secundaria más pequeña, y solo se muestra cuando difiere del original
 
 ### Cambiado
 

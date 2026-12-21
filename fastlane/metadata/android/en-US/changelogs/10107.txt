@@ -1,3 +1,5 @@
+- TTML lyrics show the translation below the original line, read from the file itself
+- Pronunciation in another alphabet syncs word by word as a smaller secondary line, shown only when it differs from the original
 - Duets and overlapping lyric lines now highlight each at its own moment, and TTML lyrics with one block per voice no longer show lines out of order
 - The squiggly progress bar has a circular indicator at the current position, and tapping or dragging lands where you marked
 - Lyrics move with less work per frame: the player no longer redraws the whole screen to animate them

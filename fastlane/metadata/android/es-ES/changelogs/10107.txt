@@ -1,3 +1,5 @@
+- Las letras TTML muestran la traducción debajo de la línea original, leída desde el propio archivo
+- La pronunciación en otro alfabeto se sincroniza palabra por palabra como una línea secundaria más pequeña, y solo se muestra cuando difiere del original
 - Las letras de duetos y líneas simultáneas se resaltan cada una a su tiempo, y las TTML con un bloque por voz ya no aparecen desordenadas
 - La barra de progreso serpenteante tiene un indicador circular en la posición actual, y tocarla o arrastrarla cae donde marcás
 - Las letras se mueven con menos trabajo por cuadro: el reproductor ya no redibuja toda la pantalla para animarlas
