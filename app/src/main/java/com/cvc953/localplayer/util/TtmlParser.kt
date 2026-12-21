@@ -20,10 +20,12 @@ object TtmlParser {
     private const val NS_ITUNES_EXT = "http://itunes.apple.com/lyric-ttml-extensions"
     private const val NS_TTM = "http://www.w3.org/ns/ttml#metadata"
     private const val NS_XML = "http://www.w3.org/XML/1998/namespace"
+    private const val NS_LRC = "http://lrc.red/lyric-ttml-internal"
 
     private data class ParsedLine(
         val line: TtmlLine,
         val itunesKey: String? = null,
+        val lrcKey: String? = null,
         val inlineTranslation: String? = null,
     )
 
@@ -109,8 +111,9 @@ object TtmlParser {
 
         val lines =
             parsedLines.map { parsed ->
+                val translationKey = parsed.itunesKey ?: parsed.lrcKey
                 val translation =
-                    parsed.itunesKey
+                    translationKey
                         ?.let { key -> selectedTranslations?.get(key) }
                         ?.trim()
                         ?.ifEmpty { null }
@@ -460,11 +463,13 @@ object TtmlParser {
         // Capturar el agente (artista) de la línea
         val agent = parser.getAttributeValue(NS_TTM, "agent")
         val alignment = alignmentFromAgent(agent)
+        // Intentar obtener la key primero del namespace iTunes, luego del namespace LRC
         val itunesKey =
             (
                 parser.getAttributeValue(NS_ITUNES, "key")
                     ?: parser.getAttributeValue(NS_ITUNES_EXT, "key")
             )?.trim()?.ifEmpty { null }
+        val lrcKey: String? = parser.getAttributeValue(NS_LRC, "key")?.takeIf { it.trim().isNotEmpty() }?.trim()
 
         val timeMs = parseTime(beginAttr)
         val endMs = parseTime(endAttr)
@@ -646,6 +651,7 @@ object TtmlParser {
                     alignment = alignment,
                 ),
             itunesKey = itunesKey,
+            lrcKey = lrcKey,
             inlineTranslation = inlineTranslationText,
         )
     }
