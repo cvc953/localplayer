@@ -142,18 +142,37 @@ object TtmlParser {
                     translationKey
                         ?.let { key -> selectedTransliterationSyllabus?.get(key) }
                         ?: emptyList()
+                // Pronunciación redundante: si la transliteración dice lo mismo
+                // que el original (ignorando mayúsculas y espacios), se descarta
+                // —string y sílabas— para no mostrar dos veces la misma letra.
+                // Se resuelve en el parser (no en la vista) para que la caché no
+                // guarde nada redundante y todos los consumidores se beneficien.
+                val isRedundantTransliteration =
+                    transliteration != null &&
+                        normalizeForComparison(transliteration) == normalizeForComparison(parsed.line.text)
+                val effectiveTransliteration = if (isRedundantTransliteration) null else transliteration
+                val effectiveTransliterationSyllabus =
+                    if (isRedundantTransliteration) emptyList() else transliterationSyllabus
                 when {
-                    translation != null && transliteration != null ->
+                    translation != null && effectiveTransliteration != null ->
                         parsed.line.copy(
                             translation = translation,
-                            transliteration = transliteration,
-                            transliterationSyllabus = transliterationSyllabus,
+                            transliteration = effectiveTransliteration,
+                            transliterationSyllabus = effectiveTransliterationSyllabus,
                         )
 
                     translation != null ->
-                        parsed.line.copy(translation = translation, transliterationSyllabus = transliterationSyllabus)
-                    transliteration != null ->
-                        parsed.line.copy(transliteration = transliteration, transliterationSyllabus = transliterationSyllabus)
+                        parsed.line.copy(
+                            translation = translation,
+                            transliterationSyllabus = effectiveTransliterationSyllabus,
+                        )
+
+                    effectiveTransliteration != null ->
+                        parsed.line.copy(
+                            transliteration = effectiveTransliteration,
+                            transliterationSyllabus = effectiveTransliterationSyllabus,
+                        )
+
                     else -> parsed.line
                 }
             }
@@ -558,6 +577,15 @@ object TtmlParser {
 
     private fun normalizeLanguageTag(tag: String): String =
         tag.trim().lowercase(Locale.ROOT).replace('_', '-')
+
+    /**
+     * Normaliza un texto para compararlo de forma tolerante: recorta los
+     * extremos, colapsa cada corrida de espacios a un solo espacio y pasa a
+     * minúsculas con Locale.ROOT (el resultado no depende del idioma del
+     * dispositivo). Sirve para detectar transliteraciones idénticas al original.
+     */
+    private fun normalizeForComparison(text: String): String =
+        text.trim().replace(Regex("\\s+"), " ").lowercase(Locale.ROOT)
 
     private fun baseLanguage(normalizedTag: String): String =
         normalizedTag.substringBefore('-')
