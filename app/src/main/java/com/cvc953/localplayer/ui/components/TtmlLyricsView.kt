@@ -247,6 +247,52 @@ fun TtmlLyricsView(
                             )
                         }
 
+                        // Transliteración (romanización): entre el original y la traducción.
+                        // Si el <text> traía spans begin/end se muestra sincronizada
+                        // palabra por palabra; si no, se mantiene el Text estático.
+                        val transliteration = line.transliteration
+                        val transliterationSyllabus = line.transliterationSyllabus
+                        if (transliterationSyllabus.isNotEmpty()) {
+                            // Mismo positionState que el original: el resaltado de
+                            // ambas líneas (original y pronunciación) viaja junto.
+                            // fontSizeScale 0.55f → letra secundaria: ≈16.5sp (sílaba
+                            // principal) y ≈11sp (fondo) frente a los 30sp del original.
+                            WordByWordLine(
+                                syllables = transliterationSyllabus,
+                                positionState = positionState,
+                                isActive = isActive,
+                                baseColor = inactiveLyricColor,
+                                activeColor = activeLyricColor,
+                                horizontalAlignment = line.alignment,
+                                maxWidthFraction = maxWidthFraction,
+                                fontSizeScale = 0.55f,
+                                modifier = Modifier.Companion.fillMaxWidth(),
+                            )
+                        } else if (!transliteration.isNullOrBlank()) {
+                            Box(
+                                modifier =
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .padding(start = 24.dp, end = 24.dp, top = 4.dp),
+                                contentAlignment = translationContentAlignment,
+                            ) {
+                                Text(
+                                    text = transliteration,
+                                    color =
+                                        if (isActive) {
+                                            activeLyricColor.copy(alpha = 0.55f)
+                                        } else {
+                                            inactiveLyricColor.copy(alpha = 0.55f)
+                                        },
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Normal,
+                                    lineHeight = 18.sp,
+                                    textAlign = translationTextAlign,
+                                    modifier = Modifier.fillMaxWidth(maxWidthFraction),
+                                )
+                            }
+                        }
+
                         val translation = line.translation
                         if (!translation.isNullOrBlank()) {
                             Box(

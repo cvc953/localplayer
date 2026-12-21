@@ -48,8 +48,8 @@ fun SyllableLyric(
     baseColor: Color,
     activeColor: Color,
     modifier: Modifier = Modifier,
+    fontSizeSp: Float = 30f, // Tamaño absoluto en sp; el default 30f conserva el render actual
 ) {
-    val baseFontSize = 30f
     val horizontalPadding = if (syllable.continuesWord) 0.dp else 3.dp
 
     Row(modifier = modifier.padding(end = horizontalPadding)) {
@@ -60,8 +60,8 @@ fun SyllableLyric(
             positionState = positionState,
             baseColor = baseColor,
             activeColor = activeColor,
-            fontSizeSp = baseFontSize,
-            lineHeightSp = baseFontSize + 10f,
+            fontSizeSp = fontSizeSp,
+            lineHeightSp = fontSizeSp + 10f,
         )
     }
 }
@@ -78,10 +78,10 @@ fun BackgroundSyllableLyric(
     baseColor: Color,
     activeColor: Color,
     modifier: Modifier = Modifier,
+    fontSizeSp: Float = 20f, // Tamaño absoluto en sp; el default 20f conserva el render actual
 ) {
     // Solo mostrar si la línea está activa
     if (!isLineActive) return
-    val baseFontSize = 20f
     val horizontalPadding = if (syllable.continuesWord) 0.dp else 3.dp
 
     Row(modifier = modifier.padding(end = horizontalPadding)) {
@@ -92,8 +92,8 @@ fun BackgroundSyllableLyric(
             positionState = positionState,
             baseColor = baseColor,
             activeColor = activeColor,
-            fontSizeSp = baseFontSize,
-            lineHeightSp = baseFontSize + 8f,
+            fontSizeSp = fontSizeSp,
+            lineHeightSp = fontSizeSp + 8f,
         )
     }
 }
@@ -157,6 +157,7 @@ fun WordByWordLine(
     activeColor: Color = Color.White,
     horizontalAlignment: TtmlAlignment = TtmlAlignment.LEFT,
     maxWidthFraction: Float = 1f, // 1 = 100%, 0.666f = 2/3
+    fontSizeScale: Float = 1f, // 1f = tamaño base (30sp/20sp); <1f para letra secundaria
 ) {
     // Separar sílabas principales de las de fondo (entre paréntesis)
     val mainSyllables = syllables.filter { !it.isBackground }
@@ -229,6 +230,7 @@ fun WordByWordLine(
                                 positionState = positionState,
                                 baseColor = baseColor,
                                 activeColor = activeColor,
+                                fontSizeSp = 30f * fontSizeScale,
                             )
                         }
                     } else {
@@ -239,6 +241,7 @@ fun WordByWordLine(
                                     positionState = positionState,
                                     baseColor = baseColor,
                                     activeColor = activeColor,
+                                    fontSizeSp = 30f * fontSizeScale,
                                 )
                             }
                         }
@@ -273,6 +276,7 @@ fun WordByWordLine(
                             isLineActive = isActive,
                             baseColor = baseColor,
                             activeColor = activeColor.copy(alpha = 0.6f),
+                            fontSizeSp = 20f * fontSizeScale,
                         )
                     }
                 }

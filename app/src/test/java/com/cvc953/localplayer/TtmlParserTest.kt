@@ -1,12 +1,22 @@
 package com.cvc953.localplayer
 
+import android.content.Context
 import com.cvc953.localplayer.model.TtmlAlignment
+import com.cvc953.localplayer.model.TtmlLine
+import com.cvc953.localplayer.model.TtmlLyrics
+import com.cvc953.localplayer.model.TtmlMetadata
+import com.cvc953.localplayer.model.TtmlSyllable
 import com.cvc953.localplayer.util.TtmlCache
 import com.cvc953.localplayer.util.TtmlParser
+import io.mockk.every
+import io.mockk.mockk
+import java.nio.file.Files
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class TtmlParserTest {
@@ -480,5 +490,308 @@ class TtmlParserTest {
 
         assertNotEquals(keyEn, keyEs)
         assertEquals(keyEs, keyEsNormalized)
+    }
+
+    @Test
+    fun testSourceMetadataTransliterationsMappedByKeyWithNestedSpans() {
+        // Estructura real (Red Velvet - Cosmic.ttml): <sourceMetadata> del namespace LRC
+        // contiene <translations>, <songwriters> y <transliterations>. El texto de la
+        // transliteración vive dentro de <span> anidados, así que hay que leerlo con
+        // readElementText (depth-aware); nextText() lanzaría excepción con spans anidados.
+        val ttml =
+            """
+            <?xml version="1.0" encoding="UTF-8"?>
+            <tt xmlns="http://www.w3.org/ns/ttml"
+                xmlns:lrc="http://lrc.red/lyric-ttml-internal"
+                xmlns:ttm="http://www.w3.org/ns/ttml#metadata"
+                xml:lang="ko"
+                lrc:timing="Word">
+              <head>
+                <metadata>
+                  <sourceMetadata xmlns="http://lrc.red/lyric-ttml-internal" leadingSilence="0.180">
+                    <translations>
+                      <translation type="subtitle" xml:lang="en-US">
+                        <text for="L1">Isolated star, that funny story (It's electric)</text>
+                        <text for="L2">That noisy landing</text>
+                      </translation>
+                    </translations>
+                    <songwriters>
+                      <songwriter>Adrian McKinnon</songwriter>
+                    </songwriters>
+                    <transliterations>
+                      <transliteration automaticallyCreated="true" xml:lang="ko-Latn">
+                        <text for="L1"><span begin="00:08.04" end="00:08.60">oe ttan </span> <span begin="00:08.60" end="00:08.97">byeol </span> <span begin="00:08.97" end="00:10.02">geu </span><span begin="00:10.02" end="00:12.21">Funny story </span><span ttm:role="x-bg"><span begin="00:11.23" end="00:11.43">(It's </span> <span begin="00:11.43" end="00:12.21">electric)</span></span></text>
+                        <text for="L2"><span begin="00:12.45" end="00:12.63">geu </span> <span begin="00:12.63" end="00:13.70">so ran seu reon </span><span>Landing</span></text>
+                      </transliteration>
+                    </transliterations>
+                  </sourceMetadata>
+                </metadata>
+              </head>
+              <body>
+                <div>
+                  <p begin="00:08.04" end="00:12.21" lrc:key="L1">
+                    <span begin="00:08.04" end="00:12.21">외딴 별 그 Funny story(It's electric)</span>
+                  </p>
+                  <p begin="00:12.45" end="00:14.54">
+                    <span begin="00:12.45" end="00:14.54">그 소란스러운 Landing</span>
+                  </p>
+                </div>
+              </body>
+            </tt>
+            """.trimIndent()
+
+        val result = TtmlParser.parseTtml(ttml, preferredLocaleTag = "en-US")
+
+        assertEquals(2, result.lines.size)
+        val keyed = result.lines[0]
+        assertEquals("Isolated star, that funny story (It's electric)", keyed.translation)
+        // Espacios internos de los spans preservados (colapsados a uno solo), extremos recortados
+        assertEquals("oe ttan byeol geu Funny story (It's electric)", keyed.transliteration)
+
+        // Sin lrc:key no hay traducción ni transliteración
+        val unkeyed = result.lines[1]
+        assertNull(unkeyed.translation)
+        assertNull(unkeyed.transliteration)
+    }
+
+    @Test
+    fun testTransliterationPrefersSongBaseLanguageOverFirstAvailable() {
+        // El primer transliteration del documento no es necesariamente el correcto:
+        // con la canción en "ko", ko-Latn debe ganar aunque ja-Latn venga primero.
+        val ttml =
+            """
+            <?xml version="1.0" encoding="UTF-8"?>
+            <tt xmlns="http://www.w3.org/ns/ttml"
+                xmlns:lrc="http://lrc.red/lyric-ttml-internal"
+                xml:lang="ko"
+                lrc:timing="Word">
+              <head>
+                <metadata>
+                  <sourceMetadata xmlns="http://lrc.red/lyric-ttml-internal">
+                    <transliterations>
+                      <transliteration xml:lang="ja-Latn">
+                        <text for="L1"><span>kyosei hoshi no monogatari</span></text>
+                      </transliteration>
+                      <transliteration xml:lang="ko-Latn">
+                        <text for="L1"><span>oe ttan byeol geu monogatari</span></text>
+                      </transliteration>
+                    </transliterations>
+                  </sourceMetadata>
+                </metadata>
+              </head>
+              <body>
+                <div>
+                  <p begin="1.000" end="2.000" lrc:key="L1">
+                    <span begin="1.000" end="2.000">외딴 별 그 이야기</span>
+                  </p>
+                </div>
+              </body>
+            </tt>
+            """.trimIndent()
+
+        val result = TtmlParser.parseTtml(ttml, preferredLocaleTag = "en-US")
+
+        assertEquals("oe ttan byeol geu monogatari", result.lines[0].transliteration)
+    }
+
+    @Test
+    fun testTtmlCacheRoundTripPreservesTransliteration() {
+        // La caché en disco ya sabe leer/escribir "transliteration": este test la
+        // protege para que un schema bump futuro nunca rompa el round-trip.
+        val tempDir = Files.createTempDirectory("ttml-cache-test").toFile()
+        val context = mockk<Context>(relaxed = true)
+        every { context.cacheDir } returns tempDir
+
+        val lyrics =
+            TtmlLyrics(
+                type = "Word",
+                metadata = TtmlMetadata(language = "ko"),
+                lines =
+                    listOf(
+                        TtmlLine(
+                            timeMs = 8040L,
+                            durationMs = 560L,
+                            text = "외딴 별 그 Funny story(It's electric)",
+                            translation = "Isolated star, that funny story (It's electric)",
+                            transliteration = "oe ttan byeol geu Funny story (It's electric)",
+                        ),
+                    ),
+            )
+
+        TtmlCache.saveCached(context, "roundtrip.json", lyrics)
+        val loaded = TtmlCache.loadCached(context, "roundtrip.json")
+
+        assertNotNull(loaded)
+        assertEquals("oe ttan byeol geu Funny story (It's electric)", loaded!!.lines[0].transliteration)
+        assertEquals("Isolated star, that funny story (It's electric)", loaded.lines[0].translation)
+    }
+
+    @Test
+    fun testTransliterationTimedSpansProduceSyllabusWithBackground() {
+        // Estructura real (Red Velvet - Cosmic.ttml): los <span begin/end> del
+        // <text> de transliteración espejan los tiempos de la línea original,
+        // y un wrapper <span ttm:role="x-bg"> marca sus spans internos como
+        // background. Los nodos whitespace entre spans no generan sílaba.
+        val ttml =
+            """
+            <?xml version="1.0" encoding="UTF-8"?>
+            <tt xmlns="http://www.w3.org/ns/ttml"
+                xmlns:lrc="http://lrc.red/lyric-ttml-internal"
+                xmlns:ttm="http://www.w3.org/ns/ttml#metadata"
+                xml:lang="ko"
+                lrc:timing="Word">
+              <head>
+                <metadata>
+                  <sourceMetadata xmlns="http://lrc.red/lyric-ttml-internal" leadingSilence="0.180">
+                    <translations>
+                      <translation type="subtitle" xml:lang="en-US">
+                        <text for="L1">Isolated star, that funny story (It's electric)</text>
+                      </translation>
+                    </translations>
+                    <transliterations>
+                      <transliteration automaticallyCreated="true" xml:lang="ko-Latn">
+                        <text for="L1"><span begin="00:08.04" end="00:08.60">oe ttan </span> <span begin="00:08.60" end="00:08.97">byeol </span> <span begin="00:08.97" end="00:10.02">geu </span><span begin="00:10.02" end="00:12.21">Funny story </span><span ttm:role="x-bg"><span begin="00:11.23" end="00:11.43">(It's </span> <span begin="00:11.43" end="00:12.21">electric)</span></span></text>
+                      </transliteration>
+                    </transliterations>
+                  </sourceMetadata>
+                </metadata>
+              </head>
+              <body>
+                <div>
+                  <p begin="00:08.04" end="00:12.21" lrc:key="L1">
+                    <span begin="00:08.04" end="00:12.21">외딴 별 그 Funny story(It's electric)</span>
+                  </p>
+                </div>
+              </body>
+            </tt>
+            """.trimIndent()
+
+        val result = TtmlParser.parseTtml(ttml, preferredLocaleTag = "en-US")
+
+        assertEquals(1, result.lines.size)
+        val keyed = result.lines[0]
+        // El string estático sigue poblado (fallback + texto de referencia)
+        assertEquals("oe ttan byeol geu Funny story (It's electric)", keyed.transliteration)
+        assertEquals("Isolated star, that funny story (It's electric)", keyed.translation)
+
+        val syllabus = keyed.transliterationSyllabus
+        assertEquals(6, syllabus.size)
+
+        assertEquals("oe ttan ", syllabus[0].text)
+        assertEquals(8040L, syllabus[0].timeMs)
+        assertEquals(560L, syllabus[0].durationMs)
+        assertFalse(syllabus[0].isBackground)
+
+        assertEquals("byeol ", syllabus[1].text)
+        assertEquals(8600L, syllabus[1].timeMs)
+        assertEquals(370L, syllabus[1].durationMs)
+        assertFalse(syllabus[1].isBackground)
+
+        assertEquals("geu ", syllabus[2].text)
+        assertEquals(8970L, syllabus[2].timeMs)
+        assertEquals(1050L, syllabus[2].durationMs)
+
+        assertEquals("Funny story ", syllabus[3].text)
+        assertEquals(10020L, syllabus[3].timeMs)
+        assertEquals(2190L, syllabus[3].durationMs)
+
+        // Spans bajo el wrapper x-bg → isBackground = true
+        assertEquals("(It's ", syllabus[4].text)
+        assertEquals(11230L, syllabus[4].timeMs)
+        assertEquals(200L, syllabus[4].durationMs)
+        assertTrue(syllabus[4].isBackground)
+
+        assertEquals("electric)", syllabus[5].text)
+        assertEquals(11430L, syllabus[5].timeMs)
+        assertEquals(780L, syllabus[5].durationMs)
+        assertTrue(syllabus[5].isBackground)
+    }
+
+    @Test
+    fun testTransliterationWithoutTimedSpansLeavesSyllabusEmpty() {
+        // Fallback estático: <text> sin spans begin/end → syllabus vacío y el
+        // string de transliteración queda poblado para el Text de respaldo.
+        val ttml =
+            """
+            <?xml version="1.0" encoding="UTF-8"?>
+            <tt xmlns="http://www.w3.org/ns/ttml"
+                xmlns:lrc="http://lrc.red/lyric-ttml-internal"
+                xml:lang="ko"
+                lrc:timing="Word">
+              <head>
+                <metadata>
+                  <sourceMetadata xmlns="http://lrc.red/lyric-ttml-internal">
+                    <transliterations>
+                      <transliteration xml:lang="ko-Latn">
+                        <text for="L1"><span>oe ttan byeol geu monogatari</span></text>
+                      </transliteration>
+                    </transliterations>
+                  </sourceMetadata>
+                </metadata>
+              </head>
+              <body>
+                <div>
+                  <p begin="1.000" end="2.000" lrc:key="L1">
+                    <span begin="1.000" end="2.000">외딴 별 그 이야기</span>
+                  </p>
+                </div>
+              </body>
+            </tt>
+            """.trimIndent()
+
+        val result = TtmlParser.parseTtml(ttml, preferredLocaleTag = "en-US")
+
+        assertEquals(1, result.lines.size)
+        val line = result.lines[0]
+        assertEquals("oe ttan byeol geu monogatari", line.transliteration)
+        assertTrue(line.transliterationSyllabus.isEmpty())
+    }
+
+    @Test
+    fun testTtmlCacheRoundTripPreservesTransliterationSyllabus() {
+        // La caché en disco debe reconstruir la sílaba temporizada de la
+        // transliteración sin pérdida (incluido isBackground).
+        val tempDir = Files.createTempDirectory("ttml-cache-test").toFile()
+        val context = mockk<Context>(relaxed = true)
+        every { context.cacheDir } returns tempDir
+
+        val lyrics =
+            TtmlLyrics(
+                type = "Word",
+                metadata = TtmlMetadata(language = "ko"),
+                lines =
+                    listOf(
+                        TtmlLine(
+                            timeMs = 8040L,
+                            durationMs = 4170L,
+                            text = "외딴 별 그 Funny story(It's electric)",
+                            transliteration = "oe ttan byeol geu Funny story (It's electric)",
+                            transliterationSyllabus =
+                                listOf(
+                                    TtmlSyllable(text = "oe ttan ", timeMs = 8040L, durationMs = 560L),
+                                    TtmlSyllable(text = "byeol ", timeMs = 8600L, durationMs = 370L),
+                                    TtmlSyllable(
+                                        text = "(It's ",
+                                        timeMs = 11230L,
+                                        durationMs = 200L,
+                                        isBackground = true,
+                                    ),
+                                    TtmlSyllable(
+                                        text = "electric)",
+                                        timeMs = 11430L,
+                                        durationMs = 780L,
+                                        isBackground = true,
+                                    ),
+                                ),
+                        ),
+                    ),
+            )
+
+        TtmlCache.saveCached(context, "roundtrip-transliteration-syllabus.json", lyrics)
+        val loaded = TtmlCache.loadCached(context, "roundtrip-transliteration-syllabus.json")
+
+        assertNotNull(loaded)
+        assertEquals(4, loaded!!.lines[0].transliterationSyllabus.size)
+        assertEquals(lyrics.lines[0].transliterationSyllabus, loaded.lines[0].transliterationSyllabus)
     }
 }
