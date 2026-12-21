@@ -255,6 +255,8 @@ fun TtmlLyricsView(
                         if (transliterationSyllabus.isNotEmpty()) {
                             // Mismo positionState que el original: el resaltado de
                             // ambas líneas (original y pronunciación) viaja junto.
+                            // fontSizeScale 0.55f → letra secundaria: ≈16.5sp (sílaba
+                            // principal) y ≈11sp (fondo) frente a los 30sp del original.
                             WordByWordLine(
                                 syllables = transliterationSyllabus,
                                 positionState = positionState,
@@ -263,6 +265,7 @@ fun TtmlLyricsView(
                                 activeColor = activeLyricColor,
                                 horizontalAlignment = line.alignment,
                                 maxWidthFraction = maxWidthFraction,
+                                fontSizeScale = 0.55f,
                                 modifier = Modifier.Companion.fillMaxWidth(),
                             )
                         } else if (!transliteration.isNullOrBlank()) {

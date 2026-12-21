@@ -28,6 +28,7 @@ Show the romanization (pronunciation) line between the original lyric and its tr
 - [x] T5 (delegated): word-by-word synchronized pronunciation — parse transliteration `<span begin/end>` timing into `TtmlLine.transliterationSyllabus: List<TtmlSyllable>` (new model field, default empty; x-bg wrapper → `isBackground`; whitespace-only text nodes between spans ignored, mirroring original-line syllabus semantics).
 - [x] T6 (delegated): render — when `transliterationSyllabus` non-empty, second `WordByWordLine` (same `positionState` as original → sync) in place of the static transliteration `Text`; static text stays as fallback for untimed files. Translation block unchanged (stays static).
 - [x] T7 (delegated): `CACHE_SCHEMA_VERSION` 8→9 (output changed again — rule: any parse-output change bumps schema) + cache round-trip for `transliterationSyllabus` + parser tests with timed spans (incl. x-bg background syllable).
+- [x] T8 (delegated): secondary-lyric styling — pronunciation must look SMALLER below the original (user: "sería una letra secundaria"). Add `fontSizeScale: Float = 1f` to `WordByWordLine`, thread into `SyllableLyric` (`baseFontSize = 30f` at `WordByWordLyrics.kt:52`) and `BackgroundSyllableLyric` (20f at :84) as `fontSizeSp` params with defaults preserving current behavior; pronunciation call uses `fontSizeScale = 0.55f` (≈16.5sp main / 11sp bg vs original 30sp). Display-only → NO cache schema bump.
 
 ## Acceptance criteria
 - Parsing the reference file yields non-null `transliteration` on keyed lines (romanized text, spaces preserved).
@@ -54,7 +55,11 @@ Show the romanization (pronunciation) line between the original lyric and its tr
 - T5–T7 (2026-12-21): `./gradlew :app:compileDebugKotlin` → BUILD SUCCESSFUL.
 - T5–T7 (2026-12-21): temp probe against `/home/christian/Descargas/Red Velvet - Cosmic.ttml` (test added, run, then removed): L1 transliterationSyllabus size=8, first syllable `oe ttan ` @8040ms/560ms, x-bg syllables `(It's ` @11230 and `electric) ` @11430 with `isBackground=true` ✓
 - T5–T7 (2026-12-21): parent spot check `./gradlew testDebugUnitTest` → BUILD SUCCESSFUL (consistent with writer run).
+- T8 (2026-12-21): `./gradlew testDebugUnitTest` → BUILD SUCCESSFUL (suite totals 79 tests, 0 failures, 0 errors — unchanged).
+- T8 (2026-12-21): `./gradlew :app:compileDebugKotlin` → BUILD SUCCESSFUL.
+- T8 (2026-12-21): diff read-back — `fontSizeScale = 0.55f` only on the pronunciation call; static-text fallback, translation block, and the original line's `WordByWordLine` (no scale → defaults to 1f) untouched; no cache/schema changes.
 - T5–T7 (2026-12-21): work-unit commit `a9ce3db` `feat(ttml): synchronize pronunciation word-by-word` (6 files, +357/−23) on `chore/release-1.1.7`. Native assess `--base-ref 286d812 --committed-only` → risk `medium`, `review_due=false`, `review_due_reason=under_budget` (380 < ~400 — next commit likely reaches `slice_budget_reached` and triggers review).
+- 2026-12-21: T8 delegated and completed by writer (user feedback: pronunciation must read as secondary lyric): `WordByWordLine.fontSizeScale` (default 1f) threaded into `SyllableLyric.fontSizeSp` (default 30f) and `BackgroundSyllableLyric.fontSizeSp` (default 20f); pronunciation call uses `fontSizeScale = 0.55f` → ≈16.5sp/11sp. Defaults preserve existing rendering exactly (`30f * 1f == 30f`). Display-only, no schema bump, no new tests (Compose font sizes have no deterministic test infra in this repo — stated TDD exception).
 
 ## Next step
 - User: install build `a9ce3db` (schema 9 → fresh parse → three lines with word-synced pronunciation) and confirm on device; decide push/PR and stale-clone branch cleanup.
