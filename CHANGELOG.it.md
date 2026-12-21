@@ -12,6 +12,8 @@ e questo progetto aderisce al [Semantic Versioning](https://semver.org/).
 ### Aggiunto
 
 - 🎵 La barra di avanzamento ondulata ora ha un indicatore circolare nella posizione attuale, e toccarla o trascinarla cade esattamente dove hai indicato
+- 🌐 I testi TTML mostrano la traduzione sotto la riga originale, letta dalle traduzioni incorporate nel file stesso (stile Apple Music)
+- 🔤 La pronuncia (romanizzazione) dei testi scritti in un altro alfabeto appare sincronizzata parola per parola come riga secondaria più piccola, mostrata solo quando differisce dall'originale
 
 ### Modificato
 

@@ -12,6 +12,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 ### Added
 
 - 🎵 The squiggly progress bar now has a circular indicator at the current position, and tapping or dragging it lands exactly where you marked
+- 🌐 TTML lyrics show the translation below the original line, read from the translations embedded in the file itself (Apple Music style)
+- 🔤 Pronunciation (romanization) of lyrics written in another alphabet appears synchronized word by word as a smaller secondary line, shown only when it differs from the original
 
 ### Changed
 
