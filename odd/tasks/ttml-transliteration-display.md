@@ -53,6 +53,8 @@ Show the romanization (pronunciation) line between the original lyric and its tr
 - T5–T7 (2026-12-21): `./gradlew testDebugUnitTest` → BUILD SUCCESSFUL (suite 79 tests, 0 failures — incl. `testTransliterationTimedSpansProduceSyllabusWithBackground`, `testTransliterationWithoutTimedSpansLeavesSyllabusEmpty`, `testTtmlCacheRoundTripPreservesTransliterationSyllabus`).
 - T5–T7 (2026-12-21): `./gradlew :app:compileDebugKotlin` → BUILD SUCCESSFUL.
 - T5–T7 (2026-12-21): temp probe against `/home/christian/Descargas/Red Velvet - Cosmic.ttml` (test added, run, then removed): L1 transliterationSyllabus size=8, first syllable `oe ttan ` @8040ms/560ms, x-bg syllables `(It's ` @11230 and `electric) ` @11430 with `isBackground=true` ✓
+- T5–T7 (2026-12-21): parent spot check `./gradlew testDebugUnitTest` → BUILD SUCCESSFUL (consistent with writer run).
+- T5–T7 (2026-12-21): work-unit commit `a9ce3db` `feat(ttml): synchronize pronunciation word-by-word` (6 files, +357/−23) on `chore/release-1.1.7`. Native assess `--base-ref 286d812 --committed-only` → risk `medium`, `review_due=false`, `review_due_reason=under_budget` (380 < ~400 — next commit likely reaches `slice_budget_reached` and triggers review).
 
 ## Next step
-- User: install build `3c64306` (schema 8 → fresh parse → three lines) and confirm on device; decide push/PR and stale-clone branch cleanup.
+- User: install build `a9ce3db` (schema 9 → fresh parse → three lines with word-synced pronunciation) and confirm on device; decide push/PR and stale-clone branch cleanup.
