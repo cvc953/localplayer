@@ -24,7 +24,7 @@ Show the romanization (pronunciation) line between the original lyric and its tr
 - [x] T1 (delegated): parse `<transliterations>` → `TtmlLine.transliteration` mapped by `lrc:key` (lang selection rule above); RED→GREEN tests.
 - [x] T2 (delegated): render transliteration line between original and translation in `TtmlLyricsView`.
 - [x] T3 (delegated): `CACHE_SCHEMA_VERSION` 7→8 in `TtmlCache.kt:15` + cache round-trip test for `transliteration`.
-- [ ] T4: verification — `./gradlew testDebugUnitTest` + `./gradlew :app:compileDebugKotlin`; parent spot check. (writer ran both commands green; parent spot check pending)
+- [x] T4: verification — `./gradlew testDebugUnitTest` (76 tests, 0 failures) + `./gradlew :app:compileDebugKotlin` green; parent spot check reproduced green.
 
 ## Acceptance criteria
 - Parsing the reference file yields non-null `transliteration` on keyed lines (romanized text, spaces preserved).
@@ -37,11 +37,15 @@ Show the romanization (pronunciation) line between the original lyric and its tr
 ## Progress
 - 2026-12-21: root cause of original bug confirmed by user (cache clear → translations visible); feature doc created.
 - 2026-12-21: T1–T3 delegated and completed by writer: parser `<transliterations>` dispatch + `transliterationsByLang` + base-lang selection; transliteration block rendered between original and translation; `CACHE_SCHEMA_VERSION` 7→8. Tests RED→GREEN (2 new parser tests failed with `but was:<null>`, then passed; cache round-trip test was green from the start since `TtmlCache` already read/wrote the field).
+- 2026-12-21: parent spot check `./gradlew testDebugUnitTest` → BUILD SUCCESSFUL (consistent with writer run).
+- 2026-12-21: work-unit commit `3c64306` `feat(ttml): display transliteration and bump cache schema` (5 files, +291/−13) on `chore/release-1.1.7`.
+- 2026-12-21: native assess `--base-ref f7aedb7 --committed-only` → risk `medium`, `review_due=false`, `review_due_reason=under_budget` (304 < ~400). No review ceremony at this commit; stays pending in slice if it grows.
 
 ## Verification evidence
-- `./gradlew testDebugUnitTest`: BUILD SUCCESSFUL (TtmlParserTest: 16 tests, 0 failures — includes `testSourceMetadataTransliterationsMappedByKeyWithNestedSpans`, `testTransliterationPrefersSongBaseLanguageOverFirstAvailable`, `testTtmlCacheRoundTripPreservesTransliteration`)
+- `./gradlew testDebugUnitTest`: BUILD SUCCESSFUL (TtmlParserTest: 16 tests, 0 failures — includes `testSourceMetadataTransliterationsMappedByKeyWithNestedSpans`, `testTransliterationPrefersSongBaseLanguageOverFirstAvailable`, `testTtmlCacheRoundTripPreservesTransliteration`); suite total 76 tests, 0 failures.
 - `./gradlew :app:compileDebugKotlin`: BUILD SUCCESSFUL
 - Temp check against `/home/christian/Descargas/Red Velvet - Cosmic.ttml` (test added, run, then removed): L1 @8040ms → transliteration `oe ttan byeol geu Funny story (It's electric)`, translation `Isolated star, that funny story (It's electric)` ✓
+- Native review: assess medium / `under_budget` (no review due at `3c64306`).
 
 ## Next step
-- Delegate writer for T1–T3.
+- User: install build `3c64306` (schema 8 → fresh parse → three lines) and confirm on device; decide push/PR and stale-clone branch cleanup.
