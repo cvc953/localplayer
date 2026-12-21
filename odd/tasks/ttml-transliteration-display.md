@@ -63,3 +63,4 @@ Show the romanization (pronunciation) line between the original lyric and its tr
 
 ## Next step
 - User: install build `a9ce3db` (schema 9 → fresh parse → three lines with word-synced pronunciation) and confirm on device; decide push/PR and stale-clone branch cleanup.
+- T8 (2026-12-21): parent spot check `./gradlew testDebugUnitTest` → BUILD SUCCESSFUL; work-unit commit `5b422d8` `style(ttml): render pronunciation as secondary lyric` (2 files, 24 lines). Native assess `--base-ref 845903a --committed-only` → risk `medium`, `review_due=false`, `review_due_reason=under_budget`.
