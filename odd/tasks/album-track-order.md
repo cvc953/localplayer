@@ -141,5 +141,18 @@ Implementation evidence (delegated writer, TDD):
   cwd (`ambiguous_project`, only `grub-silent` and `sddm-astronaut-theme` registered).
   Local document is the source of truth until the project is registered.
 
+Independent verification: ACCEPT. Verifier inspected `git diff d048210..HEAD`, confirmed
+the base-10 numerator parse, the `TRACK` encoding split, unknown-last/unknown-disc-as-1
+comparator semantics, no remaining inline disc/track comparators in `app/src/main`, and that
+`SCHEMA = 3` genuinely forces a MediaStore rescan via `SongRepository.readCache`. Reran
+`AlbumTrackOrderTest` with `--rerun-tasks`: 10 tests, 0 failures. Nits only: comparator KDoc
+does not mention relying on `sortedWith` stability; `AlbumController.getSongsForAlbum` and
+`SongRepository.getSongsForGenre` still return unsorted lists (all display consumers sort).
+
+Native review: consent envelope `gentle-ai.review-integration.consent/v3` was relayed for
+target `sha256:67b39685...` (medium risk, 14 files, 626 lines); the user chose "Skip this
+time" and the exact declined invocation returned `action: declined`,
+`consent: declined_this_candidate`. Follow-up verification followed the RDD-off path.
+
 Not proven on device: which tag shape the reporter's files have (zero-padded `TRCK`, mixed
 `TPOS`, or missing track numbers). The fix covers all three shapes.
