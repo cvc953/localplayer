@@ -48,6 +48,7 @@ class MediaStoreDataSource(
             MediaStore.Audio.Media.YEAR,
             MediaStore.Audio.Media.DURATION,
             MediaStore.Audio.Media.DATA,
+            MediaStore.Audio.Media.TRACK,
             MediaStore.Audio.Media.CD_TRACK_NUMBER,
             MediaStore.Audio.Media.DISC_NUMBER,
             MediaStore.Audio.Media.MIME_TYPE,
@@ -368,8 +369,9 @@ internal fun readSongsFromCursor(
     val yearCol = cursor.getColumnIndex(MediaStore.Audio.Media.YEAR)
     val durCol = cursor.getColumnIndex(MediaStore.Audio.Media.DURATION)
     val dataCol = cursor.getColumnIndex(MediaStore.Audio.Media.DATA)
-    val trackNumberCol = cursor.getColumnIndex(MediaStore.Audio.Media.CD_TRACK_NUMBER)
-    val discNumberCol = cursor.getColumnIndex(MediaStore.Audio.Media.DISC_NUMBER)
+    val trackCol = cursor.getColumnIndex(MediaStore.Audio.Media.TRACK)
+    val trackTextCol = cursor.getColumnIndex(MediaStore.Audio.Media.CD_TRACK_NUMBER)
+    val discTextCol = cursor.getColumnIndex(MediaStore.Audio.Media.DISC_NUMBER)
     val mimeTypeCol = cursor.getColumnIndex(MediaStore.Audio.Media.MIME_TYPE)
     val dateAddedCol = cursor.getColumnIndex(MediaStore.Audio.Media.DATE_ADDED)
     val genreCol = cursor.getColumnIndex(MediaStore.Audio.Media.GENRE)
@@ -381,6 +383,7 @@ internal fun readSongsFromCursor(
         // Una fila con datos inválidos se descarta: perder una canción es preferible
         // a perder la biblioteca entera.
         try {
+            val metadata = readTrackMetadata(cursor, trackCol, trackTextCol, discTextCol)
             out.add(
                 songFromRow(
                     id = id,
@@ -392,8 +395,8 @@ internal fun readSongsFromCursor(
                     uri = Uri.withAppendedPath(contentUri, id.toString()),
                     duration = cursor.longOrZero(durCol),
                     filePath = cursor.stringOrNull(dataCol),
-                    trackNumber = cursor.intOrZero(trackNumberCol),
-                    discNumber = cursor.intOrZero(discNumberCol),
+                    trackNumber = metadata.trackNumber,
+                    discNumber = metadata.discNumber,
                     sampleRate = if (sampleRateCol >= 0) cursor.getInt(sampleRateCol).takeIf { value -> value > 0 } else null,
                     mimeType = cursor.stringOrNull(mimeTypeCol),
                     dateAdded = cursor.longOrZero(dateAddedCol),
@@ -413,3 +416,33 @@ private fun Cursor.stringOrNull(column: Int): String? = if (column >= 0) getStri
 private fun Cursor.intOrZero(column: Int): Int = if (column >= 0) getInt(column) else 0
 
 private fun Cursor.longOrZero(column: Int): Long = if (column >= 0) getLong(column) else 0L
+
+/**
+ * CD_TRACK_NUMBER y DISC_NUMBER son columnas TEXT con valores crudos como "08/12".
+ * Leerlas con `Cursor.getInt` las convierte con `strtoll(value, NULL, 0)` (base 0):
+ * "08/12" y "09/12" quedan en 0 y "10/12" en 8. Por eso se prefiere la columna entera
+ * TRACK (`disc * 1000 + track`) y el texto se parsea en base 10.
+ */
+internal fun parseTrackNumerator(raw: String?): Int {
+    val numerator = raw?.trim()?.substringBefore('/')?.trim() ?: return 0
+    return numerator.toIntOrNull()?.takeIf { it > 0 } ?: 0
+}
+
+internal data class TrackMetadata(
+    val discNumber: Int,
+    val trackNumber: Int,
+)
+
+internal fun readTrackMetadata(
+    cursor: Cursor,
+    trackCol: Int,
+    trackTextCol: Int,
+    discTextCol: Int,
+): TrackMetadata {
+    val encoded = if (trackCol >= 0) cursor.getInt(trackCol) else 0
+    val encodedDisc = if (encoded >= 1000) encoded / 1000 else 0
+    val encodedTrack = if (encoded >= 1000) encoded % 1000 else encoded
+    val trackNumber = encodedTrack.takeIf { it > 0 } ?: parseTrackNumerator(cursor.stringOrNull(trackTextCol))
+    val discNumber = encodedDisc.takeIf { it > 0 } ?: parseTrackNumerator(cursor.stringOrNull(discTextCol))
+    return TrackMetadata(discNumber = discNumber, trackNumber = trackNumber)
+}

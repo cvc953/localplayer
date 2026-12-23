@@ -191,7 +191,7 @@ data class CachedSong(
 )
 
 object SongsCacheCodec {
-    const val SCHEMA = 2
+    const val SCHEMA = 3
 
     fun encode(songs: List<CachedSong>): String {
         val root = JSONObject()
