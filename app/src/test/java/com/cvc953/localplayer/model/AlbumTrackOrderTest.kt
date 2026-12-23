@@ -50,6 +50,88 @@ class AlbumTrackOrderTest {
     }
 
     // -------------------------
+    // Comparator semantics
+    // -------------------------
+
+    @Test
+    fun numberedTracksStayInOrder() {
+        val songs =
+            listOf(
+                song(1L, track = 4),
+                song(2L, track = 1),
+                song(3L, track = 5),
+                song(4L, track = 2),
+                song(5L, track = 3),
+            )
+
+        val sorted = songs.sortedWith(SongAlbumTrackOrder)
+
+        assertEquals(listOf(1, 2, 3, 4, 5), sorted.map { it.trackNumber })
+    }
+
+    @Test
+    fun unknownTrackSortsAfterEveryNumberedTrack() {
+        val songs =
+            listOf(
+                song(1L, track = 3),
+                song(2L, track = 0),
+                song(3L, track = 1),
+                song(4L, track = 2),
+            )
+
+        val sorted = songs.sortedWith(SongAlbumTrackOrder)
+
+        assertEquals(listOf(1, 2, 3, 0), sorted.map { it.trackNumber })
+    }
+
+    @Test
+    fun unknownDiscCountsAsDiscOneAndInterleavesByTrack() {
+        val songs =
+            listOf(
+                song(1L, disc = 0, track = 2),
+                song(2L, disc = 0, track = 5),
+                song(3L, disc = 1, track = 1),
+                song(4L, disc = 1, track = 3),
+            )
+
+        val sorted = songs.sortedWith(SongAlbumTrackOrder)
+
+        assertEquals(listOf(1, 2, 3, 5), sorted.map { it.trackNumber })
+    }
+
+    @Test
+    fun discTwoComesAfterDiscOne() {
+        val songs =
+            listOf(
+                song(1L, disc = 2, track = 1),
+                song(2L, disc = 1, track = 5),
+                song(3L, disc = 1, track = 1),
+            )
+
+        val sorted = songs.sortedWith(SongAlbumTrackOrder)
+
+        assertEquals(listOf(1 to 1, 1 to 5, 2 to 1), sorted.map { it.discNumber to it.trackNumber })
+    }
+
+    @Test
+    fun albumThenTrackOrderOrdersAlbumsBeforeDiscAndTrack() {
+        val songs =
+            listOf(
+                song(1L, album = "Beta", track = 1),
+                song(2L, album = "Alpha", track = 2),
+                song(3L, album = "Alpha", disc = 0, track = 5),
+                song(4L, album = "Alpha", track = 1),
+            )
+
+        val sorted = songs.sortedWith(SongAlbumThenTrackOrder)
+
+        assertEquals(
+            listOf("Alpha" to 1, "Alpha" to 2, "Alpha" to 5, "Beta" to 1),
+            sorted.map { it.album to it.trackNumber },
+        )
+    }
+
+    // -------------------------
     // Cursor mapping
     // -------------------------
 
@@ -131,6 +213,24 @@ class AlbumTrackOrderTest {
     // -------------------------
     // Utilidades
     // -------------------------
+
+    private fun song(
+        id: Long,
+        album: String = "Album",
+        disc: Int = 1,
+        track: Int = 1,
+    ): Song =
+        Song(
+            id = id,
+            title = "Song $id",
+            artist = "Artist",
+            album = album,
+            year = 2000,
+            uri = mockk(relaxed = true),
+            duration = 180_000L,
+            trackNumber = track,
+            discNumber = disc,
+        )
 
     private fun baseColumns(): List<String> =
         listOf(

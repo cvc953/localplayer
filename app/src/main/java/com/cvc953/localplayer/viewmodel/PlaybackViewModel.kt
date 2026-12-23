@@ -9,6 +9,8 @@ import com.cvc953.localplayer.controller.EqualizerController
 import com.cvc953.localplayer.Services.MusicService
 import com.cvc953.localplayer.controller.PlayerController
 import com.cvc953.localplayer.model.Song
+import com.cvc953.localplayer.model.SongAlbumThenTrackOrder
+import com.cvc953.localplayer.model.SongAlbumTrackOrder
 import com.cvc953.localplayer.ui.PlayerState
 import com.cvc953.localplayer.ui.RepeatMode
 import kotlinx.coroutines.Dispatchers
@@ -418,7 +420,7 @@ class PlaybackViewModel(
                     .filter { song ->
                         song.album.trim().equals(queuedAlbumName, ignoreCase = true) &&
                             song.artist.trim().equals(queuedAlbumArtist, ignoreCase = true)
-                    }.sortedWith(compareBy<Song>({ it.discNumber }, { it.trackNumber }))
+                    }.sortedWith(SongAlbumTrackOrder)
             fullQueue.addAll(albumSongs)
         }
 
@@ -522,7 +524,7 @@ class PlaybackViewModel(
             val artistSongs =
                 allSongs
                     .filter { song -> song.artist.trim().equals(queuedArtist, ignoreCase = true) }
-                    .sortedWith(compareBy<Song>({ it.album }, { it.discNumber }, { it.trackNumber }))
+                    .sortedWith(SongAlbumThenTrackOrder)
             fullQueue.addAll(artistSongs)
         }
 
@@ -590,7 +592,7 @@ class PlaybackViewModel(
                         .filter { song ->
                             song.album.trim().equals(nextAlbumName, ignoreCase = true) &&
                                 song.artist.trim().equals(nextAlbumArtist, ignoreCase = true)
-                        }.sortedWith(compareBy<Song>({ it.discNumber }, { it.trackNumber }))
+                        }.sortedWith(SongAlbumTrackOrder)
 
                 if (nextAlbumSongs.isNotEmpty()) {
                     // Setup for the next album (this reconfigures listeners)

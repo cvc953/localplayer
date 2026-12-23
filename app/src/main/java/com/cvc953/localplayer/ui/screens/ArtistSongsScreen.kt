@@ -40,6 +40,7 @@ import com.cvc953.localplayer.R
 import com.cvc953.localplayer.ui.SongItem
 import com.cvc953.localplayer.ui.components.DraggableSwipeRow
 import com.cvc953.localplayer.ui.components.NativeSearchBar
+import com.cvc953.localplayer.model.SongAlbumThenTrackOrder
 import com.cvc953.localplayer.viewmodel.ArtistViewModel
 import com.cvc953.localplayer.viewmodel.PlaybackViewModel
 import com.cvc953.localplayer.viewmodel.SongViewModel
@@ -59,13 +60,7 @@ fun ArtistSongsScreen(
     val context = LocalContext.current
     val artistSongsSorted =
         remember(artistSongs) {
-            artistSongs.sortedWith(
-                compareBy(
-                    { it.album },
-                    { it.discNumber },
-                    { it.trackNumber },
-                ),
-            )
+            artistSongs.sortedWith(SongAlbumThenTrackOrder)
         }
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var showSearchBar by rememberSaveable { mutableStateOf(false) }

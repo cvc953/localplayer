@@ -77,6 +77,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.cvc953.localplayer.R
 import com.cvc953.localplayer.model.Album
 import com.cvc953.localplayer.model.Song
+import com.cvc953.localplayer.model.SongAlbumTrackOrder
 import com.cvc953.localplayer.ui.components.AlphabetScrollerContent
 import com.cvc953.localplayer.ui.components.NativeSearchBar
 import com.cvc953.localplayer.ui.components.ScrollLetterDisplay
@@ -361,7 +362,7 @@ fun AlbumsScreen(
                                     val albumSongs = songs.filter { song ->
                                         song.album.trim().equals(album.name.trim(), ignoreCase = true) &&
                                             song.artist.trim().equals(album.artist.trim(), ignoreCase = true)
-                                    }.sortedWith(compareBy<Song>({ it.discNumber }, { it.trackNumber }))
+                                    }.sortedWith(SongAlbumTrackOrder)
                                     if (albumSongs.isNotEmpty()) {
                                         playbackViewModel.setShuffle(false)
                                         playbackViewModel.updateDisplayOrder(albumSongs)
@@ -383,7 +384,7 @@ fun AlbumsScreen(
                                     val albumSongs = songs.filter { song ->
                                         song.album.trim().equals(album.name.trim(), ignoreCase = true) &&
                                             song.artist.trim().equals(album.artist.trim(), ignoreCase = true)
-                                    }.sortedWith(compareBy<Song>({ it.discNumber }, { it.trackNumber }))
+                                    }.sortedWith(SongAlbumTrackOrder)
                                     if (albumSongs.isNotEmpty()) {
                                         playbackViewModel.setShuffle(false)
                                         playbackViewModel.updateDisplayOrder(albumSongs)
@@ -494,12 +495,7 @@ contentDescription = stringResource(R.string.action_more_options),
                                                                     ignoreCase = true,
                                                                 )
                                                             }
-                                                    }.sortedWith(
-                                                        compareBy<Song>(
-                                                            { it.discNumber },
-                                                            { it.trackNumber },
-                                                        ),
-                                                    )
+                                                    }.sortedWith(SongAlbumTrackOrder)
                                             val firstSongOfAlbum = albumSongs.firstOrNull()
 
                                             DropdownMenuItem(
@@ -728,12 +724,7 @@ contentDescription = stringResource(R.string.action_more_options),
                                                                     album.artist.trim(),
                                                                     ignoreCase = true,
                                                                 )
-                                                        }.sortedWith(
-                                                            compareBy<Song>(
-                                                                { it.discNumber },
-                                                                { it.trackNumber },
-                                                            ),
-                                                        )
+                                                        }.sortedWith(SongAlbumTrackOrder)
                                                 if (albumSongs.isNotEmpty()) {
                                                     playbackViewModel.setShuffle(false)
                                                     playbackViewModel.playAlbum(
@@ -768,12 +759,7 @@ contentDescription = stringResource(R.string.action_more_options),
                                                                     album.artist.trim(),
                                                                     ignoreCase = true,
                                                                 )
-                                                        }.sortedWith(
-                                                            compareBy<Song>(
-                                                                { it.discNumber },
-                                                                { it.trackNumber },
-                                                            ),
-                                                        )
+                                                        }.sortedWith(SongAlbumTrackOrder)
                                                 val currentQueue = playbackViewModel.queue.value
                                                 val toAdd =
                                                     albumSongs.filter { song -> currentQueue.none { it.id == song.id } }
@@ -809,12 +795,7 @@ contentDescription = stringResource(R.string.action_more_options),
                                                                     album.artist.trim(),
                                                                     ignoreCase = true,
                                                                 )
-                                                        }.sortedWith(
-                                                            compareBy<Song>(
-                                                                { it.discNumber },
-                                                                { it.trackNumber },
-                                                            ),
-                                                        )
+                                                        }.sortedWith(SongAlbumTrackOrder)
                                                 val currentQueue = playbackViewModel.queue.value
                                                 val toAdd =
                                                     albumSongs.filter { song -> currentQueue.none { it.id == song.id } }

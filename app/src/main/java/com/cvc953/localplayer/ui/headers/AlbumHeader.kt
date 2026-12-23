@@ -54,6 +54,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.cvc953.localplayer.R
 import com.cvc953.localplayer.model.Song
+import com.cvc953.localplayer.model.SongAlbumTrackOrder
 import com.cvc953.localplayer.ui.extendedColors
 import com.cvc953.localplayer.ui.screens.normalizeAlbumName
 import com.cvc953.localplayer.ui.screens.normalizeArtistName
@@ -89,7 +90,7 @@ fun AlbumHeader(
                             }
                         }
                     albumMatches && artistMatches
-                }.sortedWith(compareBy<Song>({ it.discNumber }, { it.trackNumber }))
+                }.sortedWith(SongAlbumTrackOrder)
         }
     var albumArt by remember { mutableStateOf<Bitmap?>(null) }
     val firstSong = albumSongs.firstOrNull()

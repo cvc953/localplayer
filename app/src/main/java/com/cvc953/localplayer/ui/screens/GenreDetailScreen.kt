@@ -40,6 +40,7 @@ import com.cvc953.localplayer.R
 import com.cvc953.localplayer.ui.SongItem
 import com.cvc953.localplayer.ui.components.DraggableSwipeRow
 import com.cvc953.localplayer.ui.components.NativeSearchBar
+import com.cvc953.localplayer.model.SongAlbumThenTrackOrder
 import com.cvc953.localplayer.viewmodel.PlaybackViewModel
 import com.cvc953.localplayer.viewmodel.SongViewModel
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -59,13 +60,7 @@ fun GenreDetailScreen(
             allSongs.filter { song ->
                 val genre = song.genre.ifBlank { "Desconocido" }
                 genre.equals(genreName, ignoreCase = true)
-            }.sortedWith(
-                compareBy(
-                    { it.album },
-                    { it.discNumber },
-                    { it.trackNumber },
-                ),
-            )
+            }.sortedWith(SongAlbumThenTrackOrder)
         }
 
     var searchQuery by rememberSaveable { mutableStateOf("") }

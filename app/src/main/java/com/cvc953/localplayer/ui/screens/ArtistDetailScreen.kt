@@ -58,6 +58,7 @@ import com.cvc953.localplayer.ui.components.DraggableSwipeRow
 import com.cvc953.localplayer.ui.components.MultiSongSelectionBar
 import com.cvc953.localplayer.ui.components.NativeSearchBar
 import com.cvc953.localplayer.ui.extendedColors
+import com.cvc953.localplayer.model.SongAlbumThenTrackOrder
 import com.cvc953.localplayer.ui.headers.ArtistHeader
 import com.cvc953.localplayer.viewmodel.ArtistViewModel
 import com.cvc953.localplayer.viewmodel.PlaybackViewModel
@@ -95,13 +96,7 @@ fun ArtistDetailScreen(
         }
     val artistSongsSorted =
         remember(artistSongs) {
-            artistSongs.sortedWith(
-                compareBy(
-                    { it.album },
-                    { it.discNumber },
-                    { it.trackNumber },
-                ),
-            )
+            artistSongs.sortedWith(SongAlbumThenTrackOrder)
         }
     val context = LocalContext.current
     var selectedSongIds by remember { mutableStateOf(emptySet<Long>()) }

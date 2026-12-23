@@ -42,6 +42,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.cvc953.localplayer.model.Song
+import com.cvc953.localplayer.model.SongAlbumTrackOrder
 import com.cvc953.localplayer.ui.SongItem
 import com.cvc953.localplayer.ui.components.DraggableSwipeRow
 import com.cvc953.localplayer.ui.components.MultiSongSelectionBar
@@ -95,7 +96,7 @@ fun AlbumDetailScreen(
                             }
                         }
                     albumMatches && artistMatches
-                }.sortedWith(compareBy<Song>({ it.discNumber }, { it.trackNumber }))
+                }.sortedWith(SongAlbumTrackOrder)
         }
     val context = LocalContext.current
     var selectedSongIds by remember { mutableStateOf(emptySet<Long>()) }

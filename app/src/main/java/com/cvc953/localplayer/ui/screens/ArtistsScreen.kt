@@ -78,6 +78,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.cvc953.localplayer.R
 import com.cvc953.localplayer.model.Artist
 import com.cvc953.localplayer.model.Song
+import com.cvc953.localplayer.model.SongAlbumThenTrackOrder
 import com.cvc953.localplayer.ui.components.AlphabetScrollerContent
 import com.cvc953.localplayer.ui.components.NativeSearchBar
 import com.cvc953.localplayer.ui.components.ScrollLetterDisplay
@@ -360,9 +361,7 @@ fun ArtistsScreen(
                                                 normalizeArtistName(song.artist).any {
                                                     it.equals(artist.name.trim(), ignoreCase = true)
                                                 }
-                                            }.sortedWith(
-                                                compareBy<Song>({ it.album }, { it.discNumber }, { it.trackNumber }),
-                                            )
+                                            }.sortedWith(SongAlbumThenTrackOrder)
                                     if (artistSongs.isNotEmpty()) {
                                         playbackViewModel.setShuffle(false)
                                         playbackViewModel.updateDisplayOrder(artistSongs)
@@ -387,9 +386,7 @@ fun ArtistsScreen(
                                                 normalizeArtistName(song.artist).any {
                                                     it.equals(artist.name.trim(), ignoreCase = true)
                                                 }
-                                            }.sortedWith(
-                                                compareBy<Song>({ it.album }, { it.discNumber }, { it.trackNumber }),
-                                            )
+                                            }.sortedWith(SongAlbumThenTrackOrder)
                                     if (artistSongs.isNotEmpty()) {
                                         playbackViewModel.setShuffle(false)
                                         playbackViewModel.updateDisplayOrder(artistSongs)
@@ -482,13 +479,7 @@ fun ArtistsScreen(
                                                             artist.name.trim(),
                                                             ignoreCase = true,
                                                         )
-                                                    }.sortedWith(
-                                                        compareBy<Song>(
-                                                            { it.album },
-                                                            { it.discNumber },
-                                                            { it.trackNumber },
-                                                        ),
-                                                    )
+                                                    }.sortedWith(SongAlbumThenTrackOrder)
                                             val firstSongOfArtist = artistSongs.firstOrNull()
                                             DropdownMenuItem(
                                                 text = {
@@ -683,13 +674,7 @@ fun ArtistsScreen(
                                                             ignoreCase = true,
                                                         )
                                                     }
-                                                }.sortedWith(
-                                                    compareBy<Song>(
-                                                        { it.album },
-                                                        { it.discNumber },
-                                                        { it.trackNumber },
-                                                    ),
-                                                )
+                                                }.sortedWith(SongAlbumThenTrackOrder)
                                         val firstSongOfArtist = artistSongs.firstOrNull()
                                         val startIndex = 0
                                         DropdownMenuItem(
