@@ -51,5 +51,8 @@ Current rendering (`WordByWordLyrics.kt:129-139`) fills each syllable with a har
 - Parent spot check: `./gradlew testDebugUnitTest` → BUILD SUCCESSFUL.
 - Diff read-back: no `RenderEffect`/`BlurEffect`, no full-screen offscreen layer; per-frame `positionState.longValue` reads only inside `graphicsLayer`/`drawWithContent`; `.gitignore` and `.settings` pre-existing dirty files untouched.
 
+- 2026-12-26: work-unit commit `694a679` `feat(lyrics): animate word fill like Apple Music` (5 files, +281/−8) on `feat/apple-music-lyrics-animation`.
+- 2026-12-26: native assess `--base-ref a029193 --committed-only` → risk `medium`, `review_due=false`, `review_due_reason=under_budget` (289 < ~400). No review ceremony at this commit; stays pending in slice if it grows.
+
 ## Next step
-- Work-unit commit + native assess; user installs build and confirms the visual feel on device.
+- User installs build `694a679` and confirms the visual feel on device (glow, feather, pop); decide push/PR.
