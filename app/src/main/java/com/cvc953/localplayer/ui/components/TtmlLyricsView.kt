@@ -30,6 +30,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.font.FontWeight
@@ -195,6 +196,22 @@ fun TtmlLyricsView(
                     animationSpec = tween(800, easing = FastOutSlowInEasing),
                     label = "itemAlpha_$index",
                 )
+                val itemScale by animateFloatAsState(
+                    targetValue =
+                        when (distance) {
+                            0 -> 1f
+                            1 -> 0.98f
+                            2 -> 0.96f
+                            else -> 0.94f
+                        },
+                    animationSpec = tween(800, easing = FastOutSlowInEasing),
+                    label = "itemScale_$index",
+                )
+                val itemPivotX =
+                    when (line.alignment) {
+                        TtmlAlignment.LEFT -> 0f
+                        TtmlAlignment.RIGHT -> 1f
+                    }
 
                 val isActive = index == currentIndex
                 val horizontalColumnAlignment =
@@ -217,7 +234,12 @@ fun TtmlLyricsView(
                     modifier =
                         Modifier.Companion
                             .fillMaxSize()
-                            .graphicsLayer { alpha = itemAlpha }
+                            .graphicsLayer {
+                                alpha = itemAlpha
+                                scaleX = itemScale
+                                scaleY = itemScale
+                                transformOrigin = TransformOrigin(itemPivotX, 0.5f)
+                            }
                             .clickable { onLineClick(line.timeMs) },
                 ) {
                     Column(

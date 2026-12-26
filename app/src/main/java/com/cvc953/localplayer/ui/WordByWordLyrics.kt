@@ -25,16 +25,23 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.TransformOrigin
-import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.cvc953.localplayer.model.TtmlAlignment
 import com.cvc953.localplayer.model.TtmlSyllable
+import com.cvc953.localplayer.util.fillMaskStops
 import com.cvc953.localplayer.util.syllableFillProgress
+import com.cvc953.localplayer.util.syllablePopScale
 
 @Suppress("ktlint:standard:function-naming")
 /*
@@ -52,7 +59,18 @@ fun SyllableLyric(
 ) {
     val horizontalPadding = if (syllable.continuesWord) 0.dp else 3.dp
 
-    Row(modifier = modifier.padding(end = horizontalPadding)) {
+    Row(
+        modifier =
+            modifier
+                .graphicsLayer {
+                    // Lectura en fase de dibujo: el pop se recalcula cada frame sin recomponer.
+                    val pop = syllablePopScale(positionState.longValue, syllable.timeMs)
+                    scaleX = pop
+                    scaleY = pop
+                    transformOrigin = TransformOrigin(0.5f, 1f)
+                }
+                .padding(end = horizontalPadding),
+    ) {
         ProgressiveFillSyllableText(
             text = syllable.text,
             timeMs = syllable.timeMs,
@@ -84,7 +102,18 @@ fun BackgroundSyllableLyric(
     if (!isLineActive) return
     val horizontalPadding = if (syllable.continuesWord) 0.dp else 3.dp
 
-    Row(modifier = modifier.padding(end = horizontalPadding)) {
+    Row(
+        modifier =
+            modifier
+                .graphicsLayer {
+                    // Lectura en fase de dibujo: el pop se recalcula cada frame sin recomponer.
+                    val pop = syllablePopScale(positionState.longValue, syllable.timeMs)
+                    scaleX = pop
+                    scaleY = pop
+                    transformOrigin = TransformOrigin(0.5f, 1f)
+                }
+                .padding(end = horizontalPadding),
+    ) {
         ProgressiveFillSyllableText(
             text = syllable.text,
             timeMs = syllable.timeMs,
@@ -126,17 +155,52 @@ private fun ProgressiveFillSyllableText(
             fontWeight = FontWeight.Bold,
             lineHeight = lineHeightSp.sp,
             softWrap = true,
+            style =
+                TextStyle(
+                    shadow =
+                        Shadow(
+                            color = activeColor.copy(alpha = 0.55f),
+                            offset = Offset.Zero,
+                            blurRadius = 16f,
+                        ),
+                ),
             modifier =
-                Modifier.drawWithContent {
+                Modifier.graphicsLayer {
+                    // Offscreen solo mientras la sílaba se está rellenando: así la
+                    // máscara feathered (DstIn) no afecta a otras sílabas.
+                    val progress = syllableFillProgress(positionState.longValue, timeMs, durationMs)
+                    compositingStrategy =
+                        if (progress > 0f && progress < 1f) {
+                            CompositingStrategy.Offscreen
+                        } else {
+                            CompositingStrategy.Auto
+                        }
+                }.drawWithContent {
                     // Lectura en fase de dibujo: el progreso se recalcula cada
                     // frame sin recomponer ni re-medir el texto. El relleno
                     // depende solo del tiempo de la sílaba, así que dos voces
                     // simultáneas avanzan cada una en su momento.
                     val progress = syllableFillProgress(positionState.longValue, timeMs, durationMs)
-
-                    clipRect(right = size.width * progress) {
-                        this@drawWithContent.drawContent()
+                    if (progress <= 0f) return@drawWithContent
+                    if (progress >= 1f) {
+                        drawContent()
+                        return@drawWithContent
                     }
+                    drawContent()
+                    if (size.width <= 0f) return@drawWithContent
+                    val feather = (12.dp.toPx() / size.width).coerceIn(0.05f, 0.5f)
+                    val stops = fillMaskStops(progress, feather) ?: return@drawWithContent
+                    drawRect(
+                        brush =
+                            Brush.horizontalGradient(
+                                colorStops =
+                                    stops
+                                        .map { (pos, alpha) ->
+                                            pos to Color.White.copy(alpha = alpha)
+                                        }.toTypedArray(),
+                            ),
+                        blendMode = BlendMode.DstIn,
+                    )
                 },
         )
     }
