@@ -27,6 +27,9 @@ Current rendering (`WordByWordLyrics.kt:129-139`) fills each syllable with a har
 - [x] T2 (delegated): `WordByWordLyrics.kt` — feathered fill mask (offscreen only while filling), text-shadow glow on active text, per-syllable pop scale in `SyllableLyric` and `BackgroundSyllableLyric`.
 - [x] T3 (delegated): `TtmlLyricsView.kt` — distance-based scale for inactive lines (cheap depth), alignment-aware pivot.
 - [x] T4: verification — `./gradlew testDebugUnitTest` + `./gradlew :app:compileDebugKotlin`; parent spot check; work-unit commit; native assess.
+- [x] T5 (delegated): port MetroList `Apple.kt` mechanics — pure helpers in `LyricTiming.kt` (`emphasisSpring`, `wordEmphasisSample`, `countGraphemes`, `isRtlText`), remove `syllablePopScale`, rewrite `fillMaskStops` to MetroList's 1em wipe band (0.1/0.9 stops, raw progress > 1) + RED→GREEN tests.
+- [x] T6 (delegated): `WordByWordLyrics.kt` — remove shadow/glow; 1em wipe band with raw progress; per-syllable elevation 0.05em/1s; word-level emphasis (growable: duration ≥1000ms, ≤7 graphemes, not Japanese/RTL/background) with lift/rise/scale/shift in `graphicsLayer`.
+- [x] T7: verification + work-unit commit + native assess.
 
 ## Acceptance criteria
 - Fill edge is a soft gradient ramp (~12dp feather) instead of a hard clip.
@@ -54,5 +57,11 @@ Current rendering (`WordByWordLyrics.kt:129-139`) fills each syllable with a har
 - 2026-12-26: work-unit commit `694a679` `feat(lyrics): animate word fill like Apple Music` (5 files, +281/−8) on `feat/apple-music-lyrics-animation`.
 - 2026-12-26: native assess `--base-ref a029193 --committed-only` → risk `medium`, `review_due=false`, `review_due_reason=under_budget` (289 < ~400). No review ceremony at this commit; stays pending in slice if it grows.
 
+- 2026-12-26: user feedback on `694a679`: the shadow/glow is not in Apple Music and the per-syllable pop feels too fast/weird. Requested copying MetroList's Apple-style word animation (`MetrolistGroup/Metrolist` `shared/.../lyrics/words/Apple.kt` + `WordAnimationUtils.kt`).
+- 2026-12-26: researched MetroList Apple.kt: 1em wipe band centered on the wiper (gradient stops 0/0.1 lit → 0.9/1 unlit); per-syllable elevation 0.05em over 1000ms FastOutSlowInEasing; word emphasis only for growable words (≤7 graphemes, duration ≥1000ms, not background/RTL/CJK) with per-character stagger, critically-damped spring `1-(1+i)e^-i` (response = word duration capped 3s), lift 0.05em, pulse → rise 0.035em, scale +0.1, horizontal shift 0.05em from center, intensity `(e-1).coerceIn(0,1)`; no constant shadow.
+
+- 2026-12-26: T5–T6 delegated and completed: `emphasisSpring`, `wordEmphasisSample`, `countGraphemes`, `isRtlText` added; `syllablePopScale` removed; `fillMaskStops` rewritten to 1em centered band; `WordByWordLyrics` uses raw-progress band, per-syllable elevation 0.05em/1s, word emphasis lift/rise/scale/shift, no shadow. Parent fixes: zero-duration raw progress returns 2f (full) and grapheme counts ignore whitespace.
+- 2026-12-26: T5 RED→GREEN (focused `LyricTimingTest`: 26 tests, 0 failures); T6 Compose rendering TDD exception; writer `./gradlew testDebugUnitTest` + `:app:compileDebugKotlin` BUILD SUCCESSFUL; parent spot check `./gradlew testDebugUnitTest` → BUILD SUCCESSFUL.
+
 ## Next step
-- User installs build `694a679` and confirms the visual feel on device (glow, feather, pop); decide push/PR.
+- Work-unit commit + native assess; user installs build and confirms on device.

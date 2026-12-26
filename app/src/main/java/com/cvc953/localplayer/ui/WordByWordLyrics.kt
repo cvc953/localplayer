@@ -1,5 +1,6 @@
 package com.cvc953.localplayer.ui
 
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
@@ -25,23 +26,34 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.cvc953.localplayer.model.TtmlAlignment
 import com.cvc953.localplayer.model.TtmlSyllable
+import com.cvc953.localplayer.util.countGraphemes
 import com.cvc953.localplayer.util.fillMaskStops
-import com.cvc953.localplayer.util.syllableFillProgress
-import com.cvc953.localplayer.util.syllablePopScale
+import com.cvc953.localplayer.util.isRtlText
+import com.cvc953.localplayer.util.wordEmphasisSample
+
+data class WordEmphasisParams(
+    val wordStartMs: Long,
+    val wordDurationMs: Long,
+    val charIndex: Int,
+    val charCount: Int,
+)
+
+private fun rawFillProgress(
+    position: Long,
+    timeMs: Long,
+    durationMs: Long,
+): Float = if (durationMs <= 0L) 2f else (position - timeMs).toFloat() / durationMs.toFloat()
 
 @Suppress("ktlint:standard:function-naming")
 /*
@@ -56,6 +68,8 @@ fun SyllableLyric(
     activeColor: Color,
     modifier: Modifier = Modifier,
     fontSizeSp: Float = 30f, // Tamaño absoluto en sp; el default 30f conserva el render actual
+    isActiveLine: Boolean = true,
+    emphasis: WordEmphasisParams? = null,
 ) {
     val horizontalPadding = if (syllable.continuesWord) 0.dp else 3.dp
 
@@ -63,11 +77,36 @@ fun SyllableLyric(
         modifier =
             modifier
                 .graphicsLayer {
-                    // Lectura en fase de dibujo: el pop se recalcula cada frame sin recomponer.
-                    val pop = syllablePopScale(positionState.longValue, syllable.timeMs)
-                    scaleX = pop
-                    scaleY = pop
-                    transformOrigin = TransformOrigin(0.5f, 1f)
+                    // Lectura en fase de dibujo: elevación y énfasis se recalculan cada frame sin recomponer.
+                    val pos = positionState.longValue
+                    val fontSizePx = fontSizeSp.sp.toPx()
+                    var ty = 0f
+                    var tx = 0f
+                    var s = 1f
+                    if (emphasis != null) {
+                        val sample =
+                            wordEmphasisSample(
+                                pos,
+                                emphasis.wordStartMs,
+                                emphasis.wordDurationMs,
+                                emphasis.charIndex,
+                                emphasis.charCount,
+                            )
+                        ty = -(sample.liftEm + sample.riseEm) * fontSizePx
+                        tx = sample.shiftEm * fontSizePx
+                        s = sample.scale
+                    } else if (isActiveLine) {
+                        val elapsed = pos - syllable.timeMs
+                        if (elapsed > 0L) {
+                            val t = (elapsed / 1000f).coerceIn(0f, 1f)
+                            ty = -0.05f * fontSizePx * FastOutSlowInEasing.transform(t)
+                        }
+                    }
+                    translationY = ty
+                    translationX = tx
+                    scaleX = s
+                    scaleY = s
+                    transformOrigin = TransformOrigin(0.5f, 0.8f)
                 }
                 .padding(end = horizontalPadding),
     ) {
@@ -106,11 +145,19 @@ fun BackgroundSyllableLyric(
         modifier =
             modifier
                 .graphicsLayer {
-                    // Lectura en fase de dibujo: el pop se recalcula cada frame sin recomponer.
-                    val pop = syllablePopScale(positionState.longValue, syllable.timeMs)
-                    scaleX = pop
-                    scaleY = pop
-                    transformOrigin = TransformOrigin(0.5f, 1f)
+                    // Lectura en fase de dibujo: la elevación se recalcula cada frame sin recomponer.
+                    val pos = positionState.longValue
+                    val fontSizePx = fontSizeSp.sp.toPx()
+                    var ty = 0f
+                    if (isLineActive) {
+                        val elapsed = pos - syllable.timeMs
+                        if (elapsed > 0L) {
+                            val t = (elapsed / 1000f).coerceIn(0f, 1f)
+                            ty = -0.05f * fontSizePx * FastOutSlowInEasing.transform(t)
+                        }
+                    }
+                    translationY = ty
+                    transformOrigin = TransformOrigin(0.5f, 0.8f)
                 }
                 .padding(end = horizontalPadding),
     ) {
@@ -155,41 +202,35 @@ private fun ProgressiveFillSyllableText(
             fontWeight = FontWeight.Bold,
             lineHeight = lineHeightSp.sp,
             softWrap = true,
-            style =
-                TextStyle(
-                    shadow =
-                        Shadow(
-                            color = activeColor.copy(alpha = 0.55f),
-                            offset = Offset.Zero,
-                            blurRadius = 16f,
-                        ),
-                ),
             modifier =
                 Modifier.graphicsLayer {
-                    // Offscreen solo mientras la sílaba se está rellenando: así la
-                    // máscara feathered (DstIn) no afecta a otras sílabas.
-                    val progress = syllableFillProgress(positionState.longValue, timeMs, durationMs)
+                    // Offscreen solo mientras la banda de barrido puede estar tocando el
+                    // texto (progreso crudo en (0, 2)); así el DstIn no afecta a otras sílabas.
+                    val raw = rawFillProgress(positionState.longValue, timeMs, durationMs)
                     compositingStrategy =
-                        if (progress > 0f && progress < 1f) {
+                        if (raw > 0f && raw < 2f) {
                             CompositingStrategy.Offscreen
                         } else {
                             CompositingStrategy.Auto
                         }
                 }.drawWithContent {
-                    // Lectura en fase de dibujo: el progreso se recalcula cada
+                    // Lectura en fase de dibujo: el progreso crudo se recalcula cada
                     // frame sin recomponer ni re-medir el texto. El relleno
                     // depende solo del tiempo de la sílaba, así que dos voces
                     // simultáneas avanzan cada una en su momento.
-                    val progress = syllableFillProgress(positionState.longValue, timeMs, durationMs)
-                    if (progress <= 0f) return@drawWithContent
-                    if (progress >= 1f) {
+                    val raw = rawFillProgress(positionState.longValue, timeMs, durationMs)
+                    if (raw <= 0f) return@drawWithContent
+                    if (size.width <= 0f) {
+                        drawContent()
+                        return@drawWithContent
+                    }
+                    val feather = (fontSizeSp.sp.toPx() / size.width).coerceIn(0.05f, 2f)
+                    val stops = fillMaskStops(raw, feather)
+                    if (stops == null) {
                         drawContent()
                         return@drawWithContent
                     }
                     drawContent()
-                    if (size.width <= 0f) return@drawWithContent
-                    val feather = (12.dp.toPx() / size.width).coerceIn(0.05f, 0.5f)
-                    val stops = fillMaskStops(progress, feather) ?: return@drawWithContent
                     drawRect(
                         brush =
                             Brush.horizontalGradient(
@@ -287,6 +328,14 @@ fun WordByWordLine(
                     // si la palabra es japonesa, NO usar Row (para que se pueda partir)
                     // si el latina, SÍ unar Row
                     val japanese = wordBuffer.any { isJapanese(it.text) }
+                    val wordStartMs = wordBuffer.first().timeMs
+                    val wordEndMs = wordBuffer.maxOf { it.timeMs + it.durationMs }
+                    val wordDurationMs = wordEndMs - wordStartMs
+                    val wordText = wordBuffer.joinToString("") { it.text }.filterNot { it.isWhitespace() }
+                    val charCount = countGraphemes(wordText)
+                    val emphasisEnabled =
+                        !japanese && wordDurationMs >= 1000L && charCount in 1..7 && !isRtlText(wordText)
+                    var charIndex = 0
                     if (japanese) {
                         wordBuffer.forEach { syllable ->
                             SyllableLyric(
@@ -295,7 +344,15 @@ fun WordByWordLine(
                                 baseColor = baseColor,
                                 activeColor = activeColor,
                                 fontSizeSp = 30f * fontSizeScale,
+                                isActiveLine = isActive,
+                                emphasis =
+                                    if (emphasisEnabled) {
+                                        WordEmphasisParams(wordStartMs, wordDurationMs, charIndex, charCount)
+                                    } else {
+                                        null
+                                    },
                             )
+                            charIndex += countGraphemes(syllable.text.filterNot { it.isWhitespace() })
                         }
                     } else {
                         Row {
@@ -306,7 +363,15 @@ fun WordByWordLine(
                                     baseColor = baseColor,
                                     activeColor = activeColor,
                                     fontSizeSp = 30f * fontSizeScale,
+                                    isActiveLine = isActive,
+                                    emphasis =
+                                        if (emphasisEnabled) {
+                                            WordEmphasisParams(wordStartMs, wordDurationMs, charIndex, charCount)
+                                        } else {
+                                            null
+                                        },
                                 )
+                                charIndex += countGraphemes(syllable.text.filterNot { it.isWhitespace() })
                             }
                         }
                     }
