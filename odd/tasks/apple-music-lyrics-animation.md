@@ -63,5 +63,8 @@ Current rendering (`WordByWordLyrics.kt:129-139`) fills each syllable with a har
 - 2026-12-26: T5–T6 delegated and completed: `emphasisSpring`, `wordEmphasisSample`, `countGraphemes`, `isRtlText` added; `syllablePopScale` removed; `fillMaskStops` rewritten to 1em centered band; `WordByWordLyrics` uses raw-progress band, per-syllable elevation 0.05em/1s, word emphasis lift/rise/scale/shift, no shadow. Parent fixes: zero-duration raw progress returns 2f (full) and grapheme counts ignore whitespace.
 - 2026-12-26: T5 RED→GREEN (focused `LyricTimingTest`: 26 tests, 0 failures); T6 Compose rendering TDD exception; writer `./gradlew testDebugUnitTest` + `:app:compileDebugKotlin` BUILD SUCCESSFUL; parent spot check `./gradlew testDebugUnitTest` → BUILD SUCCESSFUL.
 
+- 2026-12-26: work-unit commit `663c501` `feat(lyrics): port MetroList Apple-style word animation` (4 files, +344/−88) on `feat/apple-music-lyrics-animation`.
+- 2026-12-26: native assess `--base-ref f439a38 --committed-only` → risk `medium`, `changed_lines=432`, `review_due=true`, `review_due_reason=slice_budget_reached`; preflight STATUS returned consent/v3 envelope; user chose "Omitir esta vez" (declined, candidate-scoped). Declined invocation validated (`action: declined`, `consent: declined_this_candidate`, target match); STATUS re-entered; RDD off path assess → `medium` → writer self-verification + parent spot check sufficient (writer not on small-model profile).
+
 ## Next step
-- Work-unit commit + native assess; user installs build and confirms on device.
+- User installs build `663c501` and confirms the MetroList-style feel on device; decide push/PR.
