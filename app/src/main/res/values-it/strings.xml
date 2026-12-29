@@ -189,6 +189,10 @@
 
 
     <string name="lyrics_not_available">Nessun testo disponibile per questo brano</string>
+    <string name="lyrics_translation_and_pronunciation">Traduzione e pronuncia</string>
+    <string name="lyrics_show_translation">Mostra traduzione</string>
+    <string name="lyrics_show_pronunciation">Mostra pronuncia</string>
+    <string name="lyrics_hide_original">Nascondi originale</string>
     <string name="favorites">Preferiti</string>
     <string name="removed_from_favorites">Rimosso dai Preferiti</string>
     <string name="added_to_favorites">Aggiunto ai Preferiti</string>

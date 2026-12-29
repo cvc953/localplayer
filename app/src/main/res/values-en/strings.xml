@@ -201,6 +201,10 @@
 
 
     <string name="lyrics_not_available">No lyrics available for this song</string>
+    <string name="lyrics_translation_and_pronunciation">Translation and Pronunciation</string>
+    <string name="lyrics_show_translation">Show Translation</string>
+    <string name="lyrics_show_pronunciation">Show Pronunciation</string>
+    <string name="lyrics_hide_original">Hide Original</string>
     <string name="favorites">Favorites</string>
     <string name="removed_from_favorites">Removed from Favorites</string>
     <string name="added_to_favorites">Added to Favorites</string>

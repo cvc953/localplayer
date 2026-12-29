@@ -1,0 +1,63 @@
+# Feature: Apple Music-style translation and pronunciation menu (`apple-music-lyrics-translation-toggle`)
+
+## Objective
+Add Apple Music's Translation and Pronunciation button and popover menu to the lyrics view so the user can independently toggle translation, pronunciation, and hiding the original lyrics.
+
+## Problem
+`TtmlLyricsView.kt` always renders the original line, then pronunciation (`transliterationSyllabus` / `transliteration`), then `translation` whenever the song provides them. Apple Music instead shows a translate icon button near the bottom-left of the lyrics screen that opens a small checkmark menu with "Show Translation", "Show Pronunciation", and "Hide Original". The app therefore needs a matching control, per-song availability awareness, and persisted toggles.
+
+## Scope
+- In:
+  - `LyricsVisibility.kt` pure helper + unit tests (`resolveLyricsVisibility`).
+  - `AppPrefs.kt` preferences for show translation / show pronunciation / hide original.
+  - `TtmlLyricsView.kt`: translate icon button (bottom-start overlay) + Apple-style popover menu (dark translucent, rounded, checkmarks) + conditional rendering of original/pronunciation/translation.
+  - String resources in `values/strings.xml`, `values-en/strings.xml`, `values-it/strings.xml`.
+- Out: TTML parser changes, fetching translations, LRC fallback view, animation mechanics, push/PR.
+
+## Apple Music reference
+- Button: plain translate glyph (`Icons.Filled.Translate`) near the bottom-left of the lyrics screen, only when the song has translation or pronunciation data.
+- Menu: rounded dark translucent popover anchored to the button, rows with leading checkmark when active, toggling:
+  - Show Translation (enabled only with translation data)
+  - Show Pronunciation (enabled only with pronunciation data)
+  - Hide Original (enabled only when translation or pronunciation is currently active)
+- Defaults preserve current behavior: translation shown, pronunciation shown, original shown.
+
+## Constraints
+- Performance: no new per-frame work; toggles only change which Composable blocks render inside `itemsIndexed`.
+- No per-frame recomposition changes to the word animation; `WordByWordLine`/`LyricLine` logic untouched.
+- Fallback: if hiding original would leave no visible lyrics line, original remains visible (`resolveLyricsVisibility`).
+- Prefs read once with `remember`; each toggle writes to `AppPrefs`.
+- TDD: `LyricsVisibility` pure logic gets RED→GREEN unit tests. Compose UI has no deterministic test infra in this repo (stated exception, verified by compile + existing suite).
+
+## Tasks
+- [x] T1 (delegated): `LyricsVisibility.kt` pure helper + `LyricsVisibilityTest.kt` (RED→GREEN).
+- [x] T2 (delegated): `AppPrefs.kt` getters/setters for the three toggles.
+- [x] T3 (delegated): `TtmlLyricsView.kt` translate button + popover menu + conditional rendering; string resources in es/en/it.
+- [ ] T4: verification (`./gradlew testDebugUnitTest`, `./gradlew :app:compileDebugKotlin`), parent spot check, work-unit commit, native assess.
+
+## Acceptance criteria
+- Translate icon button appears at bottom-left of the TTML lyrics view only when the song has translation or pronunciation.
+- Tapping it opens an Apple-style dark rounded checkmark menu with Show Translation, Show Pronunciation, Hide Original.
+- Each toggle updates the view immediately and persists across app restarts.
+- Hiding original while translation/pronunciation is active hides the original line; turning both off restores the original line.
+- Unit tests pass; debug Kotlin compiles.
+
+## Route declaration
+- T1–T3: delegated direct (writer trigger: 2+ non-trivial files: `LyricsVisibility.kt`, `AppPrefs.kt`, `TtmlLyricsView.kt`, strings, tests).
+- Forecast authored changed lines: ~200–300 (under ~400 → delivery strategy `ask-on-risk`; branch already `feat/apple-music-lyrics-animation`).
+
+## Progress
+- 2026-12-29: feature doc created; task requested by user ("un boton para ver la traduccion, la pronunciacion o ambas como en apple music" — design same as Apple).
+- 2026-12-29: T1–T3 implemented. `LyricsVisibility` helper + unit tests added (TDD RED→GREEN), `AppPrefs` toggles persisted, `TtmlLyricsView` translate button and Apple-style checkmark popover added with conditional rendering, strings added in es/en/it. Full unit suite and debug Kotlin compile both pass.
+
+## TDD evidence
+- T1 RED: `./gradlew testDebugUnitTest --tests "com.cvc953.localplayer.util.LyricsVisibilityTest"` failed in `:app:compileDebugUnitTestKotlin` with `Unresolved reference 'LyricsVisibility'` and `Unresolved reference 'resolveLyricsVisibility'` (helper not yet created).
+- T1 GREEN: same focused command after adding `LyricsVisibility.kt` → `BUILD SUCCESSFUL in 4s`.
+- T3 exception: Compose UI has no deterministic test infrastructure in this repo; verified by `:app:compileDebugKotlin` and the existing unit suite (stated exception per Constraints).
+
+## Verification evidence
+- `./gradlew testDebugUnitTest` → BUILD SUCCESSFUL in 9s (all unit tests pass, including 10 new `LyricsVisibilityTest` cases).
+- `./gradlew :app:compileDebugKotlin` → BUILD SUCCESSFUL in 676ms (`:app:compileDebugKotlin UP-TO-DATE`).
+
+## Next step
+- T4: parent spot check, work-unit commit, native assess.

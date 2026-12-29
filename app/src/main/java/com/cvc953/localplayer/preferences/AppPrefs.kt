@@ -224,6 +224,24 @@ class AppPrefs(
         prefs.edit().putBoolean("show_audio_info", show).apply()
     }
 
+    fun getShowLyricsTranslation(): Boolean = prefs.getBoolean("lyrics_show_translation", true)
+
+    fun setShowLyricsTranslation(show: Boolean) {
+        prefs.edit().putBoolean("lyrics_show_translation", show).apply()
+    }
+
+    fun getShowLyricsPronunciation(): Boolean = prefs.getBoolean("lyrics_show_pronunciation", true)
+
+    fun setShowLyricsPronunciation(show: Boolean) {
+        prefs.edit().putBoolean("lyrics_show_pronunciation", show).apply()
+    }
+
+    fun isLyricsOriginalHidden(): Boolean = prefs.getBoolean("lyrics_hide_original", false)
+
+    fun setLyricsOriginalHidden(hidden: Boolean) {
+        prefs.edit().putBoolean("lyrics_hide_original", hidden).apply()
+    }
+
     // Tab visibility in the bottom navigation
     fun isSongsTabEnabled(): Boolean =
         prefs.getBoolean("songs_tab_enabled", true)
