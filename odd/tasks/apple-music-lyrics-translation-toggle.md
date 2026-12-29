@@ -74,7 +74,10 @@ Add Apple Music's Translation and Pronunciation button and popover menu to the l
 - `./gradlew :app:compileDebugKotlin` → BUILD SUCCESSFUL.
 - Diff read-back: no changes to `WordByWordLine`, `LyricLine`, animation helpers, or `.gitignore`/`.settings`; `resolveLyricsVisibility` fallback covered; menu stays open on toggles; strings added in es/en/it.
 
+- 2026-12-29: T5 work-unit commit `d334559` `feat(lyrics): restyle translation button and drop hide-original option` (8 files, +76/−117) on `feat/apple-music-lyrics-animation`.
+- 2026-12-29: native assess `--base-ref 447616c --committed-only` → risk `medium`, `changed_lines=193`, `review_due=false`, `review_due_reason=under_budget`; no review ceremony at this commit (remains pending in slice if it grows).
+
 ## Next step
 - Work-unit commit `9dfbc54` `feat(lyrics): add Apple-style translation and pronunciation menu` (8 files, +479/−82) on `feat/apple-music-lyrics-animation`.
 - Native assess `--base-ref b93d233 --committed-only` → risk `medium`, `changed_lines=561`, `review_due=true`, `review_due_reason=slice_budget_reached`; preflight STATUS returned consent/v3 envelope; user chose "Omitir esta vez" (declined, candidate-scoped). Declined invocation validated (`action: declined`, `consent: declined_this_candidate`, target match); STATUS re-entered; RDD off path assess → `medium` → writer self-verification + parent spot check sufficient.
-- User installs build `9dfbc54` and confirms the Apple-style button/menu on device; decide push/PR.
+- User installs build `d334559` and confirms the accent rounded-square button and two-option menu on device; decide push/PR.
