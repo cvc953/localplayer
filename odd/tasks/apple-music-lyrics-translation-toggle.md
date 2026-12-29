@@ -59,5 +59,12 @@ Add Apple Music's Translation and Pronunciation button and popover menu to the l
 - `./gradlew testDebugUnitTest` → BUILD SUCCESSFUL in 9s (all unit tests pass, including 10 new `LyricsVisibilityTest` cases).
 - `./gradlew :app:compileDebugKotlin` → BUILD SUCCESSFUL in 676ms (`:app:compileDebugKotlin UP-TO-DATE`).
 
+## Verification evidence (parent)
+- `./gradlew testDebugUnitTest` → BUILD SUCCESSFUL (up-to-date, consistent with writer run).
+- `./gradlew :app:compileDebugKotlin` → BUILD SUCCESSFUL.
+- Diff read-back: no changes to `WordByWordLine`, `LyricLine`, animation helpers, or `.gitignore`/`.settings`; `resolveLyricsVisibility` fallback covered; menu stays open on toggles; strings added in es/en/it.
+
 ## Next step
-- T4: parent spot check, work-unit commit, native assess.
+- Work-unit commit `9dfbc54` `feat(lyrics): add Apple-style translation and pronunciation menu` (8 files, +479/−82) on `feat/apple-music-lyrics-animation`.
+- Native assess `--base-ref b93d233 --committed-only` → risk `medium`, `changed_lines=561`, `review_due=true`, `review_due_reason=slice_budget_reached`; preflight STATUS returned consent/v3 envelope; user chose "Omitir esta vez" (declined, candidate-scoped). Declined invocation validated (`action: declined`, `consent: declined_this_candidate`, target match); STATUS re-entered; RDD off path assess → `medium` → writer self-verification + parent spot check sufficient.
+- User installs build `9dfbc54` and confirms the Apple-style button/menu on device; decide push/PR.
