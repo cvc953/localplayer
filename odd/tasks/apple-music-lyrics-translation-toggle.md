@@ -76,6 +76,7 @@ Add Apple Music's Translation and Pronunciation button and popover menu to the l
 
 - 2026-12-29: T5 work-unit commit `d334559` `feat(lyrics): restyle translation button and drop hide-original option` (8 files, +76/−117) on `feat/apple-music-lyrics-animation`.
 - 2026-12-29: native assess `--base-ref 447616c --committed-only` → risk `medium`, `changed_lines=193`, `review_due=false`, `review_due_reason=under_budget`; no review ceremony at this commit (remains pending in slice if it grows).
+- 2026-12-29: user adjustment — moved translate button up and right: overlay padding `start = 16.dp, bottom = 40.dp`.
 
 ## Next step
 - Work-unit commit `9dfbc54` `feat(lyrics): add Apple-style translation and pronunciation menu` (8 files, +479/−82) on `feat/apple-music-lyrics-animation`.

@@ -427,7 +427,7 @@ fun TtmlLyricsView(
                 modifier =
                     Modifier
                         .align(Alignment.BottomStart)
-                        .padding(start = 4.dp, bottom = 4.dp),
+                        .padding(start = 16.dp, bottom = 40.dp),
             ) {
                 IconButton(
                     onClick = { translationMenuExpanded = true },
