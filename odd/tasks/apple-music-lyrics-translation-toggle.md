@@ -34,6 +34,7 @@ Add Apple Music's Translation and Pronunciation button and popover menu to the l
 - [x] T2 (delegated): `AppPrefs.kt` getters/setters for the three toggles.
 - [x] T3 (delegated): `TtmlLyricsView.kt` translate button + popover menu + conditional rendering; string resources in es/en/it.
 - [ ] T4: verification (`./gradlew testDebugUnitTest`, `./gradlew :app:compileDebugKotlin`), parent spot check, work-unit commit, native assess.
+- [x] T5 (delegated): user adjustment — remove "Hide Original" option (and its state/pref/helper fields/tests/string) since original is always shown; restyle button as accent-filled rounded square (`MaterialTheme.colorScheme.primary` background, `onPrimary` icon, 44dp, 12dp radius).
 
 ## Acceptance criteria
 - Translate icon button appears at bottom-left of the TTML lyrics view only when the song has translation or pronunciation.
@@ -49,8 +50,12 @@ Add Apple Music's Translation and Pronunciation button and popover menu to the l
 ## Progress
 - 2026-12-29: feature doc created; task requested by user ("un boton para ver la traduccion, la pronunciacion o ambas como en apple music" — design same as Apple).
 - 2026-12-29: T1–T3 implemented. `LyricsVisibility` helper + unit tests added (TDD RED→GREEN), `AppPrefs` toggles persisted, `TtmlLyricsView` translate button and Apple-style checkmark popover added with conditional rendering, strings added in es/en/it. Full unit suite and debug Kotlin compile both pass.
+- 2026-12-29: T5 implemented (user adjustment). Removed "Hide Original" completely: `LyricsVisibility` now exposes only `showTranslation`/`showPronunciation` with a 4-arg `resolveLyricsVisibility`; `AppPrefs.isLyricsOriginalHidden`/`setLyricsOriginalHidden` removed; `lyrics_hide_original` removed from es/en/it strings; `TtmlLyricsView` no longer tracks `hideOriginal`, always renders the original line, and the menu keeps only Translation/Pronunciation with checkmarks and stays open. Translate button restyled as 44dp `RoundedCornerShape(12.dp)` filled with `MaterialTheme.colorScheme.primary` and `onPrimary` icon (22dp), overlay still anchored `Alignment.BottomStart`; `DropdownMenu` unchanged. Tests updated to the 4-arg signature and hide-original/fallback cases dropped (9 cases).
 
 ## TDD evidence
+- T5 RED: `./gradlew testDebugUnitTest --tests "com.cvc953.localplayer.util.LyricsVisibilityTest"` failed in `:app:compileDebugUnitTestKotlin` with `No value passed for parameter 'showOriginal'` (tests updated to the 4-arg signature before helper).
+- T5 GREEN: after updating `LyricsVisibility.kt` (and `TtmlLyricsView` caller), same focused command → `BUILD SUCCESSFUL in 22s` (9 `LyricsVisibilityTest` cases pass).
+- T5 button/menu restyle exception: Compose UI has no deterministic test infrastructure in this repo; verified by `:app:compileDebugKotlin` and the existing unit suite.
 - T1 RED: `./gradlew testDebugUnitTest --tests "com.cvc953.localplayer.util.LyricsVisibilityTest"` failed in `:app:compileDebugUnitTestKotlin` with `Unresolved reference 'LyricsVisibility'` and `Unresolved reference 'resolveLyricsVisibility'` (helper not yet created).
 - T1 GREEN: same focused command after adding `LyricsVisibility.kt` → `BUILD SUCCESSFUL in 4s`.
 - T3 exception: Compose UI has no deterministic test infrastructure in this repo; verified by `:app:compileDebugKotlin` and the existing unit suite (stated exception per Constraints).
@@ -58,6 +63,11 @@ Add Apple Music's Translation and Pronunciation button and popover menu to the l
 ## Verification evidence
 - `./gradlew testDebugUnitTest` → BUILD SUCCESSFUL in 9s (all unit tests pass, including 10 new `LyricsVisibilityTest` cases).
 - `./gradlew :app:compileDebugKotlin` → BUILD SUCCESSFUL in 676ms (`:app:compileDebugKotlin UP-TO-DATE`).
+
+## Verification evidence (T5)
+- `./gradlew testDebugUnitTest` → BUILD SUCCESSFUL in 4s (all unit tests pass; includes updated 9-case `LyricsVisibilityTest`).
+- `./gradlew :app:compileDebugKotlin` → BUILD SUCCESSFUL in 583ms (`:app:compileDebugKotlin UP-TO-DATE`).
+- Read-back: no occurrences of `hide_original`, `hideOriginal`, `LyricsOriginalHidden`, or `showOriginal` remain under `app/src/`; original lyrics block renders unconditionally; menu has only Show Translation/Show Pronunciation with checkmarks and no dismiss.
 
 ## Verification evidence (parent)
 - `./gradlew testDebugUnitTest` → BUILD SUCCESSFUL (up-to-date, consistent with writer run).

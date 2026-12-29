@@ -7,145 +7,121 @@ import org.junit.Test
 
 class LyricsVisibilityTest {
     private fun assertVisibility(
-        expectedOriginal: Boolean,
         expectedTranslation: Boolean,
         expectedPronunciation: Boolean,
         actual: LyricsVisibility,
     ) {
-        assertEquals(expectedOriginal, actual.showOriginal)
         assertEquals(expectedTranslation, actual.showTranslation)
         assertEquals(expectedPronunciation, actual.showPronunciation)
     }
 
     @Test
-    fun allShownWithDataKeepsAllVisible() {
+    fun translationEnabledWithDataShowsTranslation() {
         val result =
             resolveLyricsVisibility(
-                showOriginal = true,
-                showTranslation = true,
-                showPronunciation = true,
-                hasTranslation = true,
-                hasPronunciation = true,
-            )
-        assertVisibility(true, true, true, result)
-    }
-
-    @Test
-    fun hideOriginalWithTranslationAvailableHidesOriginal() {
-        val result =
-            resolveLyricsVisibility(
-                showOriginal = false,
                 showTranslation = true,
                 showPronunciation = false,
                 hasTranslation = true,
                 hasPronunciation = false,
             )
-        assertVisibility(false, true, false, result)
+        assertVisibility(true, false, result)
     }
 
     @Test
-    fun hideOriginalWithPronunciationOnlyHidesOriginal() {
+    fun pronunciationEnabledWithDataShowsPronunciation() {
         val result =
             resolveLyricsVisibility(
-                showOriginal = false,
                 showTranslation = false,
                 showPronunciation = true,
                 hasTranslation = false,
                 hasPronunciation = true,
             )
-        assertVisibility(false, false, true, result)
+        assertVisibility(false, true, result)
     }
 
     @Test
-    fun hideOriginalWithBothEnabledHidesOriginal() {
+    fun bothEnabledWithDataShowsBoth() {
         val result =
             resolveLyricsVisibility(
-                showOriginal = false,
                 showTranslation = true,
                 showPronunciation = true,
                 hasTranslation = true,
                 hasPronunciation = true,
             )
-        assertVisibility(false, true, true, result)
+        assertVisibility(true, true, result)
     }
 
     @Test
-    fun hideOriginalWithPreviewsToggledOffFallsBackToOriginal() {
+    fun enabledWithoutDataIsHidden() {
         val result =
             resolveLyricsVisibility(
-                showOriginal = false,
-                showTranslation = false,
-                showPronunciation = false,
-                hasTranslation = true,
-                hasPronunciation = true,
-            )
-        assertVisibility(true, false, false, result)
-    }
-
-    @Test
-    fun hideOriginalWithoutAnyDataFallsBackToOriginal() {
-        val result =
-            resolveLyricsVisibility(
-                showOriginal = false,
                 showTranslation = true,
                 showPronunciation = true,
                 hasTranslation = false,
                 hasPronunciation = false,
             )
-        assertVisibility(true, false, false, result)
+        assertVisibility(false, false, result)
     }
 
     @Test
     fun showTranslationWithoutTranslationDataIsHidden() {
         val result =
             resolveLyricsVisibility(
-                showOriginal = true,
                 showTranslation = true,
-                showPronunciation = false,
+                showPronunciation = true,
                 hasTranslation = false,
                 hasPronunciation = true,
             )
         assertFalse(result.showTranslation)
-        assertTrue(result.showOriginal)
+        assertTrue(result.showPronunciation)
     }
 
     @Test
     fun showPronunciationWithoutPronunciationDataIsHidden() {
         val result =
             resolveLyricsVisibility(
-                showOriginal = true,
-                showTranslation = false,
+                showTranslation = true,
                 showPronunciation = true,
                 hasTranslation = true,
                 hasPronunciation = false,
             )
+        assertTrue(result.showTranslation)
         assertFalse(result.showPronunciation)
-        assertTrue(result.showOriginal)
     }
 
     @Test
     fun toggledOffWithDataAvailableIsHidden() {
         val result =
             resolveLyricsVisibility(
-                showOriginal = true,
                 showTranslation = false,
                 showPronunciation = false,
                 hasTranslation = true,
                 hasPronunciation = true,
             )
-        assertVisibility(true, false, false, result)
+        assertVisibility(false, false, result)
     }
 
     @Test
-    fun mixedTogglesKeepOriginalWhenNoPreviewIsActive() {
+    fun translationToggleDoesNotAffectPronunciationWithData() {
         val result =
             resolveLyricsVisibility(
-                showOriginal = false,
+                showTranslation = true,
+                showPronunciation = false,
+                hasTranslation = true,
+                hasPronunciation = true,
+            )
+        assertVisibility(true, false, result)
+    }
+
+    @Test
+    fun pronunciationToggleDoesNotAffectTranslationWithData() {
+        val result =
+            resolveLyricsVisibility(
                 showTranslation = false,
                 showPronunciation = true,
                 hasTranslation = true,
-                hasPronunciation = false,
+                hasPronunciation = true,
             )
-        assertVisibility(true, false, false, result)
+        assertVisibility(false, true, result)
     }
 }

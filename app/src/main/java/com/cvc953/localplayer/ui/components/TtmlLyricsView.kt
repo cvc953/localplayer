@@ -40,6 +40,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
@@ -81,7 +82,6 @@ fun TtmlLyricsView(
     val prefs = remember(context) { AppPrefs(context.applicationContext) }
     var showTranslation by remember { mutableStateOf(prefs.getShowLyricsTranslation()) }
     var showPronunciation by remember { mutableStateOf(prefs.getShowLyricsPronunciation()) }
-    var hideOriginal by remember { mutableStateOf(prefs.isLyricsOriginalHidden()) }
     var translationMenuExpanded by remember { mutableStateOf(false) }
     val hasTranslation = remember(lines) { lines.any { !it.translation.isNullOrBlank() } }
     val hasPronunciation =
@@ -90,7 +90,6 @@ fun TtmlLyricsView(
         }
     val lyricsVisibility =
         resolveLyricsVisibility(
-            showOriginal = !hideOriginal,
             showTranslation = showTranslation,
             showPronunciation = showPronunciation,
             hasTranslation = hasTranslation,
@@ -282,29 +281,27 @@ fun TtmlLyricsView(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalAlignment = horizontalColumnAlignment,
                     ) {
-                        if (lyricsVisibility.showOriginal) {
-                            if (line.syllabus.isNotEmpty()) {
-                                WordByWordLine(
-                                    syllables = line.syllabus,
-                                    positionState = positionState,
-                                    isActive = isActive,
-                                    baseColor = inactiveLyricColor,
-                                    activeColor = activeLyricColor,
-                                    horizontalAlignment = line.alignment,
-                                    maxWidthFraction = maxWidthFraction,
-                                    modifier = Modifier.Companion.fillMaxWidth(),
-                                )
-                            } else {
-                                LyricLine(
-                                    text = line.text,
-                                    active = isActive,
-                                    activeColor = activeLyricColor,
-                                    inactiveColor = inactiveLyricColor,
-                                    horizontalAlignment = line.alignment,
-                                    maxWidthFraction = maxWidthFraction,
-                                    modifier = Modifier.Companion.fillMaxWidth(),
-                                )
-                            }
+                        if (line.syllabus.isNotEmpty()) {
+                            WordByWordLine(
+                                syllables = line.syllabus,
+                                positionState = positionState,
+                                isActive = isActive,
+                                baseColor = inactiveLyricColor,
+                                activeColor = activeLyricColor,
+                                horizontalAlignment = line.alignment,
+                                maxWidthFraction = maxWidthFraction,
+                                modifier = Modifier.Companion.fillMaxWidth(),
+                            )
+                        } else {
+                            LyricLine(
+                                text = line.text,
+                                active = isActive,
+                                activeColor = activeLyricColor,
+                                inactiveColor = inactiveLyricColor,
+                                horizontalAlignment = line.alignment,
+                                maxWidthFraction = maxWidthFraction,
+                                modifier = Modifier.Companion.fillMaxWidth(),
+                            )
                         }
 
                         // Transliteración (romanización): entre el original y la traducción.
@@ -432,12 +429,19 @@ fun TtmlLyricsView(
                         .align(Alignment.BottomStart)
                         .padding(start = 4.dp, bottom = 4.dp),
             ) {
-                IconButton(onClick = { translationMenuExpanded = true }) {
+                IconButton(
+                    onClick = { translationMenuExpanded = true },
+                    modifier =
+                        Modifier
+                            .size(44.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(MaterialTheme.colorScheme.primary),
+                ) {
                     Icon(
                         imageVector = Icons.Filled.Translate,
                         contentDescription = stringResource(R.string.lyrics_translation_and_pronunciation),
-                        tint = activeLyricColor.copy(alpha = 0.85f),
-                        modifier = Modifier.size(24.dp),
+                        tint = MaterialTheme.colorScheme.onPrimary,
+                        modifier = Modifier.size(22.dp),
                     )
                 }
                 DropdownMenu(
@@ -487,21 +491,6 @@ fun TtmlLyricsView(
                         onClick = {
                             showPronunciation = !showPronunciation
                             prefs.setShowLyricsPronunciation(showPronunciation)
-                        },
-                    )
-                    val canHideOriginal = translationActive || pronunciationActive
-                    DropdownMenuItem(
-                        text = {
-                            Text(
-                                text = stringResource(R.string.lyrics_hide_original),
-                                color = if (canHideOriginal) menuText else menuText.copy(alpha = 0.38f),
-                            )
-                        },
-                        leadingIcon = { checkIcon(hideOriginal && canHideOriginal) },
-                        enabled = canHideOriginal,
-                        onClick = {
-                            hideOriginal = !hideOriginal
-                            prefs.setLyricsOriginalHidden(hideOriginal)
                         },
                     )
                 }

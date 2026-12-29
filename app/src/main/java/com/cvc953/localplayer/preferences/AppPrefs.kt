@@ -236,12 +236,6 @@ class AppPrefs(
         prefs.edit().putBoolean("lyrics_show_pronunciation", show).apply()
     }
 
-    fun isLyricsOriginalHidden(): Boolean = prefs.getBoolean("lyrics_hide_original", false)
-
-    fun setLyricsOriginalHidden(hidden: Boolean) {
-        prefs.edit().putBoolean("lyrics_hide_original", hidden).apply()
-    }
-
     // Tab visibility in the bottom navigation
     fun isSongsTabEnabled(): Boolean =
         prefs.getBoolean("songs_tab_enabled", true)
